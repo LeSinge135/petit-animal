@@ -8,6 +8,8 @@
   "waterBottom": "#73C2E0",
   "hungryHours": 8,
   "boredHours": 10,
+  "dailyFood": 2,
+  "mealSize": 0.2,
   "sleepFrom": 23,
   "sleepTo": 7,
   "phrases": {

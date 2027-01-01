@@ -41,6 +41,7 @@ struct PetAttributes: ActivityAttributes {
         var look: PetLook
         var text: String
         var hungryText: String
+        var food: Int
 
         /// `stale` devient vrai quand l'heure du prochain repas est passée.
         func mood(stale: Bool = false) -> PetMood {
@@ -71,6 +72,35 @@ enum PetStore {
         set { defaults.set(newValue, forKey: "name") }
     }
 
+    // MARK: Nourriture
+
+    static let maxFood = 30
+    static let isFull = 0.95
+
+    private(set) static var food: Int {
+        get { defaults.object(forKey: "food") as? Int ?? 3 }
+        set { defaults.set(min(maxFood, max(0, newValue)), forKey: "food") }
+    }
+
+    /// Le gain d'un mini-jeu. Jouer remonte aussi le moral.
+    static func won(_ portions: Int) async {
+        let now = Date()
+        food += portions
+        save("joy", state(now: now).joy + 0.15, now)
+        await push(state())
+    }
+
+    /// Un petit cadeau par jour, pour ne jamais rester bloqué sans nourriture.
+    static func claimDaily(now: Date = Date()) -> Int {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        let day = "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+        guard defaults.string(forKey: "giftDay") != day else { return 0 }
+        defaults.set(day, forKey: "giftDay")
+        let before = food
+        food += min(10, max(0, RemoteConfig.saved.dailyFood ?? 2))
+        return food - before
+    }
+
     static var look: PetLook {
         let config = RemoteConfig.saved
         return PetLook(
@@ -91,7 +121,8 @@ enum PetStore {
             action: action,
             look: look,
             text: "",
-            hungryText: config.phrase(.hungry)
+            hungryText: config.phrase(.hungry),
+            food: food
         )
         state.text = config.phrase(state.mood())
         return state
@@ -118,7 +149,16 @@ enum PetStore {
         let before = state(now: now)
         switch action {
         case .eat:
-            save("fullness", before.fullness + 0.35, now)
+            guard food > 0, before.fullness < isFull else {
+                var refusal = before
+                refusal.text = food > 0 ? "Je n'ai plus faim" : "Il n'y a plus rien !"
+                await push(refusal)
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await push(state())
+                return
+            }
+            food -= 1
+            save("fullness", before.fullness + min(1, max(0.05, RemoteConfig.saved.mealSize ?? 0.2)), now)
         case .play:
             save("joy", before.joy + 0.35, now)
             save("fullness", before.fullness - 0.05, now)
@@ -176,7 +216,7 @@ struct FeedPetIntent: LiveActivityIntent {
 }
 
 struct PlayPetIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "Jouer"
+    static let title: LocalizedStringResource = "Câlin"
 
     func perform() async throws -> some IntentResult {
         await PetStore.act(.play)

@@ -12,6 +12,9 @@ struct RemoteConfig: Codable {
     var waterBottom: String?
     var hungryHours: Double?
     var boredHours: Double?
+    /// Portions offertes chaque jour, et part du ventre remplie par une portion (0 à 1).
+    var dailyFood: Int?
+    var mealSize: Double?
     var sleepFrom: Int?
     var sleepTo: Int?
     var phrases: [String: String]?

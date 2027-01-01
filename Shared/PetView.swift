@@ -211,7 +211,7 @@ struct PetView: View {
         if size > 40 {
             switch mood {
             case .eating:
-                Text(look.species == .dragon ? "🌶️" : look.species == .chat ? "🐟" : look.species == .fantome ? "🍬" : "🦐")
+                Text(look.species.food)
                     .font(.system(size: size * 0.18)).offset(x: size * 0.17, y: size * 0.2)
             case .asleep:
                 Text("z").font(.system(size: size * 0.2, weight: .bold, design: .rounded))

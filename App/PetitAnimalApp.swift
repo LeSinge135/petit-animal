@@ -25,6 +25,9 @@ struct ContentView: View {
     @State private var floating = false
     @State private var busy = false
     @State private var problem: String?
+    @State private var gift = 0
+    @State private var playing = ContentView.firstScreen
+    @AppStorage("food") private var food = 3
 
     private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
     private let pink = Color(red: 0.93, green: 0.33, blue: 0.49)
@@ -53,6 +56,9 @@ struct ContentView: View {
                     .offset(y: floating ? -10 : 10)
                     .animation(.easeInOut(duration: 2).repeatForever(autoreverses: true), value: floating)
                     .onTapGesture { act(.play) }
+                    .accessibilityAction(named: "Câlin") { act(.play) }
+                Text(gift > 0 ? "Cadeau du jour : +\(gift) \(state.look.species.food)" : "Touche-le pour un câlin")
+                    .font(.footnote)
                 Spacer()
 
                 HStack {
@@ -72,10 +78,11 @@ struct ContentView: View {
 
                 HStack(spacing: 12) {
                     Button { act(.eat) } label: {
-                        Label("Nourrir", systemImage: "fish.fill").frame(maxWidth: .infinity)
+                        Text("Nourrir \(state.look.species.food) \(food)").frame(maxWidth: .infinity)
                     }
-                    Button { act(.play) } label: {
-                        Label("Jouer", systemImage: "sparkles").frame(maxWidth: .infinity)
+                    .disabled(food == 0 || state.fullness >= PetStore.isFull)
+                    Button { playing = true } label: {
+                        Label("Mini-jeux", systemImage: "gamecontroller.fill").frame(maxWidth: .infinity)
                     }
                 }
                 .font(.headline)
@@ -95,10 +102,19 @@ struct ContentView: View {
         }
         .environment(\.colorScheme, .light)
         .onAppear { floating = true }
+        .onOpenURL { url in if url.host() == "jeux" { playing = true } }
+        .fullScreenCover(isPresented: $playing) {
+            GamesView(look: state.look, game: ContentView.firstGame) {
+                playing = false
+                state = PetStore.state()
+            }
+        }
         .onReceive(tick) { _ in if !busy { state = PetStore.state() } }
         .onChange(of: phase, initial: true) { _, new in
             guard new == .active else { return }
             Task {
+                let given = PetStore.claimDaily()
+                if given > 0 { gift = given }
                 await sync()
                 await RemoteConfig.refresh()
                 config = RemoteConfig.saved
@@ -109,6 +125,15 @@ struct ContentView: View {
         .onChange(of: accessory) { _, _ in Task { await sync() } }
         .onChange(of: wantsLive) { _, _ in Task { await sync() } }
     }
+
+    // Les captures de GitHub ouvrent un jeu directement. Jamais dans la version finale.
+    #if DEBUG
+    private static var firstGame: GameKind? { GameKind(rawValue: UserDefaults.standard.string(forKey: "game") ?? "") }
+    private static var firstScreen: Bool { UserDefaults.standard.string(forKey: "game") != nil }
+    #else
+    private static var firstGame: GameKind? { nil }
+    private static var firstScreen: Bool { false }
+    #endif
 
     private func level(_ title: String, _ value: Double) -> some View {
         HStack {

@@ -49,16 +49,23 @@ jobs:
           mkdir -p captures
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/PetitAnimal.app
-          xcrun simctl launch "$ID" $APP -gallery YES
-          sleep 15
-          xcrun simctl io "$ID" screenshot captures/1-galerie.png
-          xcrun simctl terminate "$ID" $APP
-          xcrun simctl launch "$ID" $APP -species chat -accessory couronne
-          sleep 15
-          xcrun simctl io "$ID" screenshot captures/2-appli.png
+          prendre() {
+            nom=$1; attente=$2; shift 2
+            xcrun simctl terminate "$ID" $APP || true
+            xcrun simctl launch "$ID" $APP "$@"
+            sleep "$attente"
+            xcrun simctl io "$ID" screenshot "captures/$nom.png"
+          }
+          prendre 0-galerie 25 -gallery YES
+          prendre 1-menu 12 -game menu
+          prendre 2-pluie 14 -game pluie -autostart YES -species chat
+          prendre 3-bulles 14 -game bulles -autostart YES
+          prendre 4-memory 12 -game memory
+          prendre 5-gain 45 -game pluie -autostart YES
+          prendre 6-appli 12 -species dragon -accessory chapeau
           xcrun simctl launch "$ID" com.apple.Preferences
           sleep 8
-          xcrun simctl io "$ID" screenshot captures/3-ile.png
+          xcrun simctl io "$ID" screenshot captures/7-ile.png
       - uses: actions/upload-artifact@v4
         with:
           name: captures

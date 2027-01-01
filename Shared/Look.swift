@@ -12,6 +12,15 @@ enum Species: String, Codable, Hashable, CaseIterable {
         }
     }
 
+    var food: String {
+        switch self {
+        case .axolotl: return "🦐"
+        case .chat: return "🐟"
+        case .dragon: return "🌶️"
+        case .fantome: return "🍬"
+        }
+    }
+
     var skin: String {
         switch self {
         case .axolotl: return "#FFB5C9"

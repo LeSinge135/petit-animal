@@ -22,7 +22,7 @@ struct PetLiveActivity: Widget {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(context.attributes.name).font(.headline).lineLimit(1)
                     Text(context.state.says(stale: context.isStale)).font(.subheadline).foregroundStyle(.secondary)
-                    PetButtons()
+                    PetButtons(state: context.state)
                 }
                 Spacer(minLength: 0)
             }
@@ -50,7 +50,7 @@ struct PetLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    PetButtons()
+                    PetButtons(state: context.state)
                 }
             } compactLeading: {
                 PetView(look: context.state.look, mood: mood, size: 28)
@@ -81,19 +81,33 @@ struct PetLevel: View {
 }
 
 struct PetButtons: View {
+    var state: PetAttributes.ContentState
+
     var body: some View {
         HStack(spacing: 8) {
-            Button(intent: FeedPetIntent()) {
-                Label("Nourrir", systemImage: "fish.fill").frame(maxWidth: .infinity)
+            if state.food > 0 {
+                Button(intent: FeedPetIntent()) {
+                    Text("Nourrir \(state.look.species.food) \(state.food)").frame(maxWidth: .infinity)
+                }
+                .tint(pink)
+            } else if let url = URL(string: "petitanimal://jeux") {
+                // Plus rien à manger : on ouvre les mini-jeux dans l'appli.
+                Link(destination: url) {
+                    Text("Gagner \(state.look.species.food)")
+                        .foregroundStyle(pink)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(pink.opacity(0.25), in: Capsule())
+                }
             }
             Button(intent: PlayPetIntent()) {
-                Label("Jouer", systemImage: "sparkles").frame(maxWidth: .infinity)
+                Label("Câlin", systemImage: "heart.fill").frame(maxWidth: .infinity)
             }
+            .tint(pink)
         }
         .font(.subheadline.weight(.semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .buttonStyle(.bordered)
-        .tint(pink)
     }
 }
