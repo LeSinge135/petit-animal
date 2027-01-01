@@ -17,6 +17,8 @@ struct RemoteConfig: Codable {
     var mealSize: Double?
     /// Pièces par portion gagnée, et prix de la boutique par article.
     var coinsPerPortion: Int?
+    /// Le plus de pièces qu'on peut gagner en un jour. La nourriture, elle, n'a pas de plafond.
+    var dailyCoins: Int?
     var missionCoins: Int?
     var recordCoins: Int?
     var prices: [String: Int]?

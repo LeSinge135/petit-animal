@@ -149,6 +149,12 @@ enum PetStore {
         return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
     }
 
+    static var dailyCoins: Int { min(9999, max(0, RemoteConfig.saved.dailyCoins ?? 60)) }
+
+    static var coinsToday: Int {
+        defaults.string(forKey: "gamesDay") == dayName(Date()) ? defaults.integer(forKey: "coinsToday") : 0
+    }
+
     /// Les parties gagnantes d'aujourd'hui.
     static var gamesToday: Int {
         defaults.string(forKey: "gamesDay") == dayName(Date()) ? defaults.integer(forKey: "gamesCount") : 0
@@ -160,12 +166,14 @@ enum PetStore {
         save("joy", state(now: now).joy + 0.15, now)
         guard portions > 0 else { return (0, false) }
         food += portions
-        let played = gamesToday + 1
+        let played = gamesToday + 1, earned = coinsToday
         defaults.set(dayName(now), forKey: "gamesDay")
         defaults.set(played, forKey: "gamesCount")
         let mission = played == missionGames
-        let gain = portions * min(50, max(1, RemoteConfig.saved.coinsPerPortion ?? 2))
+        let wanted = portions * min(50, max(1, RemoteConfig.saved.coinsPerPortion ?? 2))
             + (isRecord ? recordCoins : 0) + (mission ? missionCoins : 0)
+        let gain = min(wanted, max(0, dailyCoins - earned))
+        defaults.set(earned + gain, forKey: "coinsToday")
         coins += gain
         return (gain, mission)
     }

@@ -137,7 +137,7 @@ struct GamesView: View {
     private var menu: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Text("Chaque partie rapporte à manger et des pièces")
+                Text("Pièces du jour : \(min(PetStore.coinsToday, PetStore.dailyCoins))/\(PetStore.dailyCoins). La nourriture est illimitée.")
                     .font(.subheadline)
                 mission
                 ForEach(GameKind.allCases) { kind in
@@ -180,7 +180,11 @@ struct GamesView: View {
             Text(game.says(gain.score)).font(.system(.largeTitle, design: .rounded).bold())
             if gain.isRecord { Text("Nouveau record !").font(.headline).foregroundStyle(pink) }
             (gain.food > 0 ? coinText(gain.coins, prefix: "+\(gain.food) \(look.species.food)   +") : Text("Rien attrapé cette fois")).font(.title2)
-            if gain.mission { Text("Mission du jour réussie : bonus de \(PetStore.missionCoins) pièces compris") }
+            if PetStore.coinsToday >= PetStore.dailyCoins {
+                Text("Maximum de pièces atteint pour aujourd'hui")
+            } else if gain.mission {
+                Text("Mission du jour réussie : bonus de \(PetStore.missionCoins) pièces compris")
+            }
             Spacer()
             Button { self.gain = nil; round += 1 } label: { Text("Rejouer").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent)

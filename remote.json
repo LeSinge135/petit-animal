@@ -11,6 +11,7 @@
   "dailyFood": 0,
   "mealSize": 0.2,
   "coinsPerPortion": 2,
+  "dailyCoins": 60,
   "missionCoins": 15,
   "recordCoins": 5,
   "deathHours": 72,
