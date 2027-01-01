@@ -65,7 +65,7 @@ struct ContentView: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .tint(pink)
+                .tint(Color(red: 0.10, green: 0.22, blue: 0.32))
 
                 level("Ventre", state.fullness)
                 level("Moral", state.joy)
@@ -79,6 +79,7 @@ struct ContentView: View {
                     }
                 }
                 .font(.headline)
+                .foregroundStyle(.white)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .tint(pink)

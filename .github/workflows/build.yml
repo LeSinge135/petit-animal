@@ -1,6 +1,7 @@
 name: Compiler l'appli
 on:
   push:
+    paths-ignore: [remote.json, README.md]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +30,7 @@ jobs:
           path: PetitAnimal.ipa
           if-no-files-found: error
   captures:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 40
     steps:

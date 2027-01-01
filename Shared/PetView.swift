@@ -108,7 +108,7 @@ struct PetView: View {
     private func whiskers(_ side: CGFloat) -> some View {
         ForEach(0..<2, id: \.self) { i in
             Capsule()
-                .fill(ink.opacity(0.6))
+                .fill(accent)
                 .frame(width: size * 0.17, height: max(1, size * 0.014))
                 .rotationEffect(.degrees(Double(side) * (i == 0 ? -8 : 8)))
                 .offset(x: side * size * 0.38, y: size * (i == 0 ? 0.06 : 0.12))
