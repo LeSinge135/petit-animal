@@ -1,10 +1,12 @@
 # petit-animal
 
-Un axolotl qui vit dans la Dynamic Island. On le nourrit et on joue avec lui
+Un petit animal (axolotl, chat, dragon ou fantôme) qui vit dans la Dynamic Island.
+On le nourrit et on joue avec lui
 depuis l'île, l'écran verrouillé ou l'appli.
 
 - iOS 17 ou plus récent
 - `Shared/` : l'état de l'animal, ses boutons et son dessin
+- `remote.json` : les réglages à distance
 - `Widget/` : la Dynamic Island et l'écran verrouillé
 - `App/` : l'appli
 
@@ -16,3 +18,15 @@ depuis l'île, l'écran verrouillé ou l'appli.
 
 Avec un compte Apple gratuit, l'appli est à réinstaller tous les 7 jours.
 iOS retire l'animal de l'île au bout de 8 heures : rouvrir l'appli le relance.
+
+## Changer Axo à distance
+
+L'appli lit `remote.json` sur la branche `axolotl` à chaque ouverture. Un champ à `null` garde la valeur normale.
+
+- `species` : `axolotl`, `chat`, `dragon`, `fantome`
+- `accessory` : `aucun`, `chapeau`, `lunettes`, `couronne`, `echarpe`
+- `revision` : à augmenter pour que `species` et `accessory` remplacent le choix fait dans l'appli
+- `skin`, `accent`, `waterTop`, `waterBottom` : couleurs `#RRGGBB`
+- `phrases` : 28 caractères au plus
+
+GitHub peut mettre quelques minutes à servir la nouvelle version du fichier.

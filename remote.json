@@ -1,0 +1,21 @@
+{
+  "revision": 1,
+  "species": null,
+  "accessory": null,
+  "skin": null,
+  "accent": null,
+  "waterTop": "#CCF0FA",
+  "waterBottom": "#73C2E0",
+  "hungryHours": 8,
+  "boredHours": 10,
+  "sleepFrom": 23,
+  "sleepTo": 7,
+  "phrases": {
+    "happy": "Tout va bien",
+    "hungry": "J'ai faim !",
+    "bored": "Je m'ennuie…",
+    "asleep": "Chut, je dors",
+    "eating": "Miam !",
+    "playing": "Youpi !"
+  }
+}

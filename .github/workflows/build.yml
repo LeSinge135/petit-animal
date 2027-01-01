@@ -28,3 +28,37 @@ jobs:
           name: PetitAnimal
           path: PetitAnimal.ipa
           if-no-files-found: error
+  captures:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compiler pour le simulateur
+        run: |
+          xcodebuild -project PetitAnimal.xcodeproj -scheme PetitAnimal \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build
+      - name: Prendre les captures
+        run: |
+          ID=$(xcrun simctl list devices available | grep -E 'iPhone .*Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          APP=com.lesinge135.petitanimal
+          mkdir -p captures
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/PetitAnimal.app
+          xcrun simctl launch "$ID" $APP -gallery YES
+          sleep 15
+          xcrun simctl io "$ID" screenshot captures/1-galerie.png
+          xcrun simctl terminate "$ID" $APP
+          xcrun simctl launch "$ID" $APP -species chat -accessory couronne
+          sleep 15
+          xcrun simctl io "$ID" screenshot captures/2-appli.png
+          xcrun simctl launch "$ID" com.apple.Preferences
+          sleep 8
+          xcrun simctl io "$ID" screenshot captures/3-ile.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: captures
+          if-no-files-found: error

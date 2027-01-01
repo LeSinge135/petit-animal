@@ -4,13 +4,22 @@ import SwiftUI
 @main
 struct PetitAnimalApp: App {
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup {
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "gallery") { Gallery() } else { ContentView() }
+            #else
+            ContentView()
+            #endif
+        }
     }
 }
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("wantsLive") private var wantsLive = true
+    @AppStorage("species") private var species = Species.axolotl
+    @AppStorage("accessory") private var accessory = Accessory.aucun
+    @State private var config = RemoteConfig.saved
     @State private var state = PetStore.state()
     @State private var name = PetStore.name
     @State private var floating = false
@@ -23,7 +32,10 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(red: 0.80, green: 0.94, blue: 0.98), Color(red: 0.45, green: 0.76, blue: 0.88)],
+                colors: [
+                    Color(hex: config.waterTop) ?? Color(red: 0.80, green: 0.94, blue: 0.98),
+                    Color(hex: config.waterBottom) ?? Color(red: 0.45, green: 0.76, blue: 0.88)
+                ],
                 startPoint: .top, endPoint: .bottom
             )
             .ignoresSafeArea()
@@ -34,14 +46,26 @@ struct ContentView: View {
                     .multilineTextAlignment(.center)
                     .submitLabel(.done)
                     .onSubmit(rename)
-                Text(state.mood().text).font(.title3)
+                Text(state.text).font(.title3)
 
                 Spacer()
-                AxolotlView(mood: state.mood(), size: 260)
+                PetView(look: state.look, mood: state.mood(), size: 240)
                     .offset(y: floating ? -10 : 10)
                     .animation(.easeInOut(duration: 2).repeatForever(autoreverses: true), value: floating)
                     .onTapGesture { act(.play) }
                 Spacer()
+
+                HStack {
+                    Picker("Animal", selection: $species) {
+                        ForEach(Species.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Spacer()
+                    Picker("Accessoire", selection: $accessory) {
+                        ForEach(Accessory.allCases, id: \.self) { Text($0 == .aucun ? "Accessoire" : $0.title).tag($0) }
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(pink)
 
                 level("Ventre", state.fullness)
                 level("Moral", state.joy)
@@ -72,8 +96,16 @@ struct ContentView: View {
         .onAppear { floating = true }
         .onReceive(tick) { _ in if !busy { state = PetStore.state() } }
         .onChange(of: phase, initial: true) { _, new in
-            if new == .active { Task { await sync() } }
+            guard new == .active else { return }
+            Task {
+                await sync()
+                await RemoteConfig.refresh()
+                config = RemoteConfig.saved
+                await sync()
+            }
         }
+        .onChange(of: species) { _, _ in Task { await sync() } }
+        .onChange(of: accessory) { _, _ in Task { await sync() } }
         .onChange(of: wantsLive) { _, _ in Task { await sync() } }
     }
 
@@ -120,3 +152,28 @@ struct ContentView: View {
         }
     }
 }
+
+#if DEBUG
+/// Tous les animaux, humeurs et accessoires sur un écran, pour les captures de GitHub.
+struct Gallery: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            ForEach(Species.allCases, id: \.self) { species in
+                HStack(spacing: 4) {
+                    ForEach(Accessory.allCases, id: \.self) {
+                        PetView(look: PetLook(species: species, accessory: $0), mood: .happy, size: 70)
+                    }
+                }
+                HStack(spacing: 4) {
+                    ForEach([PetMood.hungry, .asleep, .eating, .playing], id: \.self) {
+                        PetView(look: PetLook(species: species), mood: $0, size: 70)
+                    }
+                    PetView(look: PetLook(species: species, accessory: .chapeau), mood: .happy, size: 28)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.35, green: 0.55, blue: 0.68))
+    }
+}
+#endif

@@ -6,7 +6,7 @@ enum PetAction: String, Codable, Hashable {
     case none, eat, play
 }
 
-enum PetMood {
+enum PetMood: String, CaseIterable {
     case happy, hungry, bored, asleep, eating, playing
 
     var text: String {
@@ -14,7 +14,7 @@ enum PetMood {
         case .happy: return "Tout va bien"
         case .hungry: return "J'ai faim !"
         case .bored: return "Je m'ennuie…"
-        case .asleep: return "Il dort"
+        case .asleep: return "Chut, je dors"
         case .eating: return "Miam !"
         case .playing: return "Youpi !"
         }
@@ -38,6 +38,9 @@ struct PetAttributes: ActivityAttributes {
         var joy: Double
         var asleep: Bool
         var action: PetAction
+        var look: PetLook
+        var text: String
+        var hungryText: String
 
         /// `stale` devient vrai quand l'heure du prochain repas est passée.
         func mood(stale: Bool = false) -> PetMood {
@@ -48,6 +51,8 @@ struct PetAttributes: ActivityAttributes {
             if joy < 0.3 { return .bored }
             return .happy
         }
+
+        func says(stale: Bool) -> String { mood(stale: stale) == .hungry ? hungryText : text }
     }
 
     var name: String
@@ -58,22 +63,38 @@ struct PetAttributes: ActivityAttributes {
 @MainActor
 enum PetStore {
     private static let defaults = UserDefaults.standard
-    private static let emptyAfter: TimeInterval = 8 * 3600
-    private static let sadAfter: TimeInterval = 10 * 3600
+    private static var emptyAfter: TimeInterval { RemoteConfig.saved.hours(RemoteConfig.saved.hungryHours, or: 8) }
+    private static var sadAfter: TimeInterval { RemoteConfig.saved.hours(RemoteConfig.saved.boredHours, or: 10) }
 
     static var name: String {
         get { defaults.string(forKey: "name") ?? "Axo" }
         set { defaults.set(newValue, forKey: "name") }
     }
 
+    static var look: PetLook {
+        let config = RemoteConfig.saved
+        return PetLook(
+            species: Species(rawValue: defaults.string(forKey: "species") ?? "") ?? .axolotl,
+            accessory: Accessory(rawValue: defaults.string(forKey: "accessory") ?? "") ?? .aucun,
+            skin: config.skin,
+            accent: config.accent
+        )
+    }
+
     static func state(action: PetAction = .none, now: Date = Date()) -> PetAttributes.ContentState {
         let hour = Calendar.current.component(.hour, from: now)
-        return PetAttributes.ContentState(
+        let config = RemoteConfig.saved
+        var state = PetAttributes.ContentState(
             fullness: level("fullness", start: 0.6, lasts: emptyAfter, now: now),
             joy: level("joy", start: 0.7, lasts: sadAfter, now: now),
-            asleep: hour >= 23 || hour < 7,
-            action: action
+            asleep: config.isNight(hour),
+            action: action,
+            look: look,
+            text: "",
+            hungryText: config.phrase(.hungry)
         )
+        state.text = config.phrase(state.mood())
+        return state
     }
 
     private static func level(_ key: String, start: Double, lasts: TimeInterval, now: Date) -> Double {

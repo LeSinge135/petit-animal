@@ -18,10 +18,10 @@ struct PetLiveActivity: Widget {
             // Écran verrouillé
             let mood = context.state.mood(stale: context.isStale)
             HStack(spacing: 14) {
-                AxolotlView(mood: mood, size: 76)
+                PetView(look: context.state.look, mood: mood, size: 76)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(context.attributes.name).font(.headline).lineLimit(1)
-                    Text(mood.text).font(.subheadline).foregroundStyle(.secondary)
+                    Text(context.state.says(stale: context.isStale)).font(.subheadline).foregroundStyle(.secondary)
                     PetButtons()
                 }
                 Spacer(minLength: 0)
@@ -34,7 +34,7 @@ struct PetLiveActivity: Widget {
             let mood = context.state.mood(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    AxolotlView(mood: mood, size: 68)
+                    PetView(look: context.state.look, mood: mood, size: 68)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 6) {
@@ -46,18 +46,18 @@ struct PetLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 2) {
                         Text(context.attributes.name).font(.headline).lineLimit(1)
-                        Text(mood.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(context.state.says(stale: context.isStale)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     PetButtons()
                 }
             } compactLeading: {
-                AxolotlView(mood: mood, size: 28)
+                PetView(look: context.state.look, mood: mood, size: 28)
             } compactTrailing: {
                 Image(systemName: mood.symbol).foregroundStyle(pink)
             } minimal: {
-                AxolotlView(mood: mood, size: 24)
+                PetView(look: context.state.look, mood: mood, size: 24)
             }
             .keylineTint(pink)
         }
