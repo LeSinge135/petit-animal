@@ -63,7 +63,7 @@ jobs:
           prendre 3-menu 12 -rulesSeen YES -deadSpecies aucune -game menu
           prendre 4-boutique 12 -rulesSeen YES -deadSpecies aucune -shop YES -coins 320
           prendre 5-caisse 12 -rulesSeen YES -deadSpecies aucune -shop YES -chest YES
-          prendre 6-collection 12 -rulesSeen YES -deadSpecies aucune -shop YES -collection YES -tint galaxie -accessory aureole
+          prendre 6-collection 12 -rulesSeen YES -deadSpecies aucune -shop YES -collection YES -shards 27 -tint galaxie -accessory aureole
           xcrun simctl launch "$ID" com.apple.Preferences
           sleep 8
           xcrun simctl io "$ID" screenshot captures/7-ile.png

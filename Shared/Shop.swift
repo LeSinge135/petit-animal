@@ -48,12 +48,18 @@ enum Rarity: String, CaseIterable {
 @MainActor
 enum Chest {
     static let refund = 40
-    /// Au plus tard à la 50e caisse sans légendaire, elle est garantie.
-    static let sureAfter = 50
 
-    private(set) static var sinceLegend: Int {
-        get { UserDefaults.standard.integer(forKey: "chestsSinceLegend") }
-        set { UserDefaults.standard.set(newValue, forKey: "chestsSinceLegend") }
+    /// Chaque caisse donne aussi 1 éclat. On échange ses éclats contre un objet exclusif au choix.
+    private(set) static var shards: Int {
+        get { UserDefaults.standard.integer(forKey: "shards") }
+        set { UserDefaults.standard.set(max(0, newValue), forKey: "shards") }
+    }
+
+    static func trade(_ item: ShopItem) -> Bool {
+        guard let cost = item.shardCost, !item.isOwned, shards >= cost else { return false }
+        shards -= cost
+        item.keep()
+        return true
     }
 
     /// 0 dans remote.json retire les coffres de la boutique.
@@ -73,8 +79,7 @@ enum Chest {
             if roll < value.chance { break }
             roll -= value.chance
         }
-        if sinceLegend + 1 >= sureAfter { rarity = .legendaire }
-        sinceLegend = rarity == .legendaire ? 0 : sinceLegend + 1
+        shards += 1
         let left = ShopItem.collection.filter { $0.rarity == rarity && !$0.isOwned }
         guard let item = left.randomElement() else {
             PetStore.give(refund)
@@ -184,6 +189,16 @@ enum ShopItem: Hashable, Identifiable {
         keepWorn()
         Self.defaults.set(id, forKey: slot)
         own(id)
+    }
+
+    /// Le prix en éclats des objets introuvables en boutique.
+    var shardCost: Int? {
+        guard isExclusive else { return nil }
+        switch rarity {
+        case .legendaire: return 50
+        case .epique: return 25
+        default: return 10
+        }
     }
 
     /// Range l'article sans le mettre.

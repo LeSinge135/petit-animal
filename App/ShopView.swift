@@ -9,6 +9,8 @@ struct ShopView: View {
     @State private var missing: Int?
     @State private var prize: Chest.Prize?
     @State private var tab = Tab.shop
+    @State private var traded: ShopItem?
+    @AppStorage("shards") private var shards = 0
 
     private enum Tab { case shop, collection }
 
@@ -71,6 +73,14 @@ struct ShopView: View {
         } message: { item in
             Text("Il te restera \(max(0, coins - item.price)) pièces." + (ShopItem.animals.contains(item) ? " S'il meurt de faim, il faudra le racheter, à moitié prix." : ""))
         }
+        .alert("Échanger tes éclats ?", isPresented: .init(get: { traded != nil }, set: { if !$0 { traded = nil } }), presenting: traded) { item in
+            Button("Échanger \(item.shardCost ?? 0) 💎") {
+                if let rarity = item.rarity, Chest.trade(item) { withAnimation(.spring) { prize = .item(item, rarity) } }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: { item in
+            Text("Tu reçois cet objet mystère : \(item.rarity?.rawValue ?? "").")
+        }
         .alert("Pas assez de pièces", isPresented: .init(get: { missing != nil }, set: { if !$0 { missing = nil } }), presenting: missing) { _ in
             Button("OK", role: .cancel) {}
         } message: { count in
@@ -95,6 +105,8 @@ struct ShopView: View {
         return VStack(alignment: .leading, spacing: 12) {
             Text("\(found) sur \(all.count) débloqués").font(.headline)
             ProgressView(value: Double(found), total: Double(all.count)).tint(pink)
+            Text("Tu as \(shards) 💎. Chaque caisse en donne 1. Échange-les contre un objet introuvable en boutique.")
+                .font(.subheadline)
             ForEach(Rarity.allCases, id: \.self) { rarity in
                 Text(rarity.rawValue).font(.title3.bold()).foregroundStyle(tone(rarity))
                     .padding(.top, 8).accessibilityAddTraits(.isHeader)
@@ -109,16 +121,21 @@ struct ShopView: View {
     /// Noir tant que l'objet n'est pas débloqué. Une fois débloqué, on le met d'un toucher.
     private func piece(_ item: ShopItem, _ rarity: Rarity) -> some View {
         let owned = item.isOwned
+        let canTrade = !owned && shards >= (item.shardCost ?? .max)
         return Button {
-            item.wear()
-            refresh()
+            if owned {
+                item.wear()
+                refresh()
+            } else {
+                traded = item
+            }
         } label: {
             VStack(spacing: 6) {
                 PetView(look: preview(item), mood: .happy, size: 70)
                     .colorMultiply(owned ? .white : .black)
                     .overlay { if !owned { Text("?").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.white) } }
                 Text(owned ? item.title : "???").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                Text(item.isWorn ? "Porté" : owned ? "Mettre" : item.isExclusive ? "Caisse" : "Boutique").font(.caption)
+                Text(item.isWorn ? "Porté" : owned ? "Mettre" : item.shardCost.map { "\(min(shards, $0))/\($0) 💎" } ?? "Boutique").font(.caption.weight(canTrade ? .bold : .regular))
             }
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
@@ -126,7 +143,7 @@ struct ShopView: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(tone(rarity), lineWidth: owned ? 2 : 0))
         }
         .buttonStyle(.plain)
-        .allowsHitTesting(owned && !item.isWorn)
+        .allowsHitTesting(canTrade || (owned && !item.isWorn))
         .accessibilityLabel(owned ? item.title : "Objet à débloquer, \(rarity.rawValue)")
     }
 
@@ -146,7 +163,7 @@ struct ShopView: View {
                 }
             }
             Text(odds + ". Catégorie déjà complète : \(Chest.refund) pièces rendues.").font(.footnote)
-            Text("Légendaire garanti dans \(max(1, Chest.sureAfter - Chest.sinceLegend)) caisses au plus tard.").font(.footnote)
+            Text("Chaque caisse donne aussi 1 éclat 💎, à échanger dans la collection.").font(.footnote)
             Button {
                 if coins < Chest.price { missing = Chest.price - coins } else {
                     withAnimation(.spring) { prize = Chest.open() }
