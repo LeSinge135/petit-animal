@@ -139,7 +139,12 @@ enum ShopItem: Hashable, Identifiable {
         }
     }
 
-    var price: Int {
+    /// Un animal mort se rachète à moitié prix, sans limite de temps.
+    var isHalfPrice: Bool { (Self.defaults.stringArray(forKey: "lost") ?? []).contains(id) }
+
+    var price: Int { isHalfPrice ? (fullPrice + 1) / 2 : fullPrice }
+
+    var fullPrice: Int {
         guard standardPrice > 0, !isExclusive else { return standardPrice }
         return min(9999, max(0, RemoteConfig.saved.prices?[id] ?? standardPrice))
     }
@@ -189,6 +194,9 @@ enum ShopItem: Hashable, Identifiable {
         let owned = Self.defaults.stringArray(forKey: "owned") ?? []
         Self.defaults.set(owned.filter { $0 != id }, forKey: "owned")
         if isWorn { Self.defaults.removeObject(forKey: slot) }
+        if fullPrice > 0, !isHalfPrice {
+            Self.defaults.set((Self.defaults.stringArray(forKey: "lost") ?? []) + [id], forKey: "lost")
+        }
     }
 
     private func keepWorn() {
@@ -196,6 +204,9 @@ enum ShopItem: Hashable, Identifiable {
     }
 
     private func own(_ id: String) {
+        if let lost = Self.defaults.stringArray(forKey: "lost"), lost.contains(id) {
+            Self.defaults.set(lost.filter { $0 != id }, forKey: "lost")
+        }
         var owned = Self.defaults.stringArray(forKey: "owned") ?? []
         guard !owned.contains(id) else { return }
         owned.append(id)

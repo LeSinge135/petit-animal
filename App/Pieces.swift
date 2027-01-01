@@ -21,7 +21,7 @@ struct GoodbyeView: View {
             Text("\(name) est mort de faim").font(.system(.title, design: .rounded).bold())
             Text(isFree
                  ? "Un nouvel axolotl t'attend. Il compte sur toi."
-                 : "Tu as perdu ton animal : \(species.title.lowercased()). Tu peux le racheter avec tes pièces, ou repartir avec un axolotl. Tes accessoires et tes skins sont toujours là.")
+                 : "Tu as perdu ton animal : \(species.title.lowercased()). Tu peux le racheter à moitié prix, pour \(ShopItem.species(species).price) pièces, ou repartir avec un axolotl. Tes accessoires et tes skins sont toujours là.")
                 .multilineTextAlignment(.center)
             Spacer()
             Button(action: close) { Text("Accueillir un axolotl").frame(maxWidth: .infinity) }

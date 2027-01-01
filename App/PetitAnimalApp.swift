@@ -120,7 +120,7 @@ struct ContentView: View {
                 Task { await Reminders.ask() }
             }
         } message: {
-            Text("Gagne sa nourriture dans les mini-jeux. S'il reste \(Int(min(720, max(24, config.deathHours ?? 72)))) heures le ventre vide, il meurt, et un animal acheté est à racheter. Autorise les notifications pour être prévenu à temps.")
+            Text("Gagne sa nourriture dans les mini-jeux. S'il reste \(Int(min(720, max(24, config.deathHours ?? 72)))) heures le ventre vide, il meurt, et un animal acheté est à racheter, à moitié prix. Autorise les notifications pour être prévenu à temps.")
         }
         .environment(\.colorScheme, .light)
         .onAppear { floating = true }
