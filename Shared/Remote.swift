@@ -15,6 +15,9 @@ struct RemoteConfig: Codable {
     /// Portions offertes chaque jour, et part du ventre remplie par une portion (0 à 1).
     var dailyFood: Int?
     var mealSize: Double?
+    /// Pièces par portion gagnée, et prix de la boutique par article.
+    var coinsPerPortion: Int?
+    var prices: [String: Int]?
     var sleepFrom: Int?
     var sleepTo: Int?
     var phrases: [String: String]?
@@ -39,8 +42,8 @@ struct RemoteConfig: Codable {
         let revision = config.revision ?? 0
         guard revision != defaults.integer(forKey: "revision") else { return }
         defaults.set(revision, forKey: "revision")
-        if let value = config.species, Species(rawValue: value) != nil { defaults.set(value, forKey: "species") }
-        if let value = config.accessory, Accessory(rawValue: value) != nil { defaults.set(value, forKey: "accessory") }
+        if let value = config.species, let species = Species(rawValue: value) { ShopItem.species(species).wear() }
+        if let value = config.accessory, let accessory = Accessory(rawValue: value) { ShopItem.accessory(accessory).wear() }
     }
 
     func hours(_ value: Double?, or standard: Double) -> TimeInterval {

@@ -82,18 +82,52 @@ enum PetStore {
         set { defaults.set(min(maxFood, max(0, newValue)), forKey: "food") }
     }
 
-    /// Le gain d'un mini-jeu. Jouer remonte aussi le moral.
-    static func won(_ portions: Int) async {
+    // MARK: Pièces
+
+    private(set) static var coins: Int {
+        get { defaults.integer(forKey: "coins") }
+        set { defaults.set(min(99_999, max(0, newValue)), forKey: "coins") }
+    }
+
+    static func spend(_ price: Int) -> Bool {
+        guard price > 0, coins >= price else { return false }
+        coins -= price
+        return true
+    }
+
+    static let missionGames = 3
+    static let missionCoins = 30
+    static let recordCoins = 10
+
+    private static func dayName(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    /// Les parties gagnantes d'aujourd'hui.
+    static var gamesToday: Int {
+        defaults.string(forKey: "gamesDay") == dayName(Date()) ? defaults.integer(forKey: "gamesCount") : 0
+    }
+
+    /// Le gain d'un mini-jeu, en pièces. Jouer remonte aussi le moral.
+    static func won(_ portions: Int, isRecord: Bool) -> (coins: Int, mission: Bool) {
         let now = Date()
-        food += portions
         save("joy", state(now: now).joy + 0.15, now)
-        await push(state())
+        guard portions > 0 else { return (0, false) }
+        food += portions
+        let played = gamesToday + 1
+        defaults.set(dayName(now), forKey: "gamesDay")
+        defaults.set(played, forKey: "gamesCount")
+        let mission = played == missionGames
+        let gain = portions * min(50, max(1, RemoteConfig.saved.coinsPerPortion ?? 5))
+            + (isRecord ? recordCoins : 0) + (mission ? missionCoins : 0)
+        coins += gain
+        return (gain, mission)
     }
 
     /// Un petit cadeau par jour, pour ne jamais rester bloqué sans nourriture.
     static func claimDaily(now: Date = Date()) -> Int {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: now)
-        let day = "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+        let day = dayName(now)
         guard defaults.string(forKey: "giftDay") != day else { return 0 }
         defaults.set(day, forKey: "giftDay")
         let before = food
@@ -103,11 +137,12 @@ enum PetStore {
 
     static var look: PetLook {
         let config = RemoteConfig.saved
+        let tint = Tint(rawValue: defaults.string(forKey: "tint") ?? "")?.colors
         return PetLook(
             species: Species(rawValue: defaults.string(forKey: "species") ?? "") ?? .axolotl,
             accessory: Accessory(rawValue: defaults.string(forKey: "accessory") ?? "") ?? .aucun,
-            skin: config.skin,
-            accent: config.accent
+            skin: config.skin ?? tint?.skin,
+            accent: config.accent ?? tint?.accent
         )
     }
 

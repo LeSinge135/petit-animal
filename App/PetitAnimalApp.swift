@@ -17,8 +17,7 @@ struct PetitAnimalApp: App {
 struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("wantsLive") private var wantsLive = true
-    @AppStorage("species") private var species = Species.axolotl
-    @AppStorage("accessory") private var accessory = Accessory.aucun
+    @AppStorage("coins") private var coins = 0
     @State private var config = RemoteConfig.saved
     @State private var state = PetStore.state()
     @State private var name = PetStore.name
@@ -27,6 +26,7 @@ struct ContentView: View {
     @State private var problem: String?
     @State private var gift = 0
     @State private var playing = ContentView.firstScreen
+    @State private var shopping = ContentView.firstShop
     @AppStorage("food") private var food = 3
 
     private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
@@ -61,17 +61,17 @@ struct ContentView: View {
                     .font(.footnote)
                 Spacer()
 
-                HStack {
-                    Picker("Animal", selection: $species) {
-                        ForEach(Species.allCases, id: \.self) { Text($0.title).tag($0) }
+                Button { shopping = true } label: {
+                    HStack {
+                        Label("Boutique", systemImage: "bag.fill")
+                        Spacer()
+                        Text("🪙 \(coins)").monospacedDigit()
                     }
-                    Spacer()
-                    Picker("Accessoire", selection: $accessory) {
-                        ForEach(Accessory.allCases, id: \.self) { Text($0 == .aucun ? "Accessoire" : $0.title).tag($0) }
-                    }
+                    .font(.headline)
+                    .padding(.horizontal, 18)
+                    .frame(height: 48)
+                    .background(.white.opacity(0.6), in: Capsule())
                 }
-                .pickerStyle(.menu)
-                .tint(Color(red: 0.10, green: 0.22, blue: 0.32))
 
                 level("Ventre", state.fullness)
                 level("Moral", state.joy)
@@ -102,7 +102,13 @@ struct ContentView: View {
         }
         .environment(\.colorScheme, .light)
         .onAppear { floating = true }
-        .onOpenURL { url in if url.host() == "jeux" { playing = true } }
+        .onOpenURL { url in if url.host() == "jeux" { shopping = false; playing = true } }
+        .fullScreenCover(isPresented: $shopping) {
+            ShopView {
+                shopping = false
+                state = PetStore.state()
+            }
+        }
         .fullScreenCover(isPresented: $playing) {
             GamesView(look: state.look, game: ContentView.firstGame) {
                 playing = false
@@ -121,8 +127,6 @@ struct ContentView: View {
                 await sync()
             }
         }
-        .onChange(of: species) { _, _ in Task { await sync() } }
-        .onChange(of: accessory) { _, _ in Task { await sync() } }
         .onChange(of: wantsLive) { _, _ in Task { await sync() } }
     }
 
@@ -130,7 +134,9 @@ struct ContentView: View {
     #if DEBUG
     private static var firstGame: GameKind? { GameKind(rawValue: UserDefaults.standard.string(forKey: "game") ?? "") }
     private static var firstScreen: Bool { UserDefaults.standard.string(forKey: "game") != nil }
+    private static var firstShop: Bool { UserDefaults.standard.bool(forKey: "shop") }
     #else
+    private static var firstShop: Bool { false }
     private static var firstGame: GameKind? { nil }
     private static var firstScreen: Bool { false }
     #endif

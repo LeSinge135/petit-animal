@@ -77,6 +77,8 @@ struct GamesView: View {
     private struct Gain {
         var score: Int
         var food: Int
+        var coins: Int
+        var mission: Bool
         var isRecord: Bool
     }
 
@@ -135,8 +137,9 @@ struct GamesView: View {
     private var menu: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Text("Chaque partie rapporte jusqu'à 5 \(look.species.food)")
+                Text("Chaque partie rapporte à manger et des pièces 🪙")
                     .font(.subheadline)
+                mission
                 ForEach(GameKind.allCases) { kind in
                     Button { game = kind } label: {
                         HStack(spacing: 14) {
@@ -157,13 +160,26 @@ struct GamesView: View {
         }
     }
 
+    private var mission: some View {
+        let done = min(PetStore.gamesToday, PetStore.missionGames)
+        let finished = done == PetStore.missionGames
+        return HStack {
+            Text(finished ? "Mission du jour réussie" : "Mission du jour : \(PetStore.missionGames) parties").font(.headline)
+            Spacer()
+            Text(finished ? "✅" : "\(done)/\(PetStore.missionGames) · \(PetStore.missionCoins) 🪙").font(.subheadline.weight(.semibold))
+        }
+        .padding(16)
+        .background(Color(red: 1.0, green: 0.85, blue: 0.38), in: RoundedRectangle(cornerRadius: 20))
+    }
+
     private func result(_ game: GameKind, _ gain: Gain) -> some View {
         VStack(spacing: 16) {
             Spacer()
             PetView(look: look, mood: gain.food > 0 ? .playing : .hungry, size: 190)
             Text(game.says(gain.score)).font(.system(.largeTitle, design: .rounded).bold())
             if gain.isRecord { Text("Nouveau record !").font(.headline).foregroundStyle(pink) }
-            Text(gain.food > 0 ? "+\(gain.food) \(look.species.food)" : "Rien attrapé cette fois").font(.title2)
+            Text(gain.food > 0 ? "+\(gain.food) \(look.species.food)   +\(gain.coins) 🪙" : "Rien attrapé cette fois").font(.title2)
+            if gain.mission { Text("Mission du jour réussie : +\(PetStore.missionCoins) 🪙 compris") }
             Spacer()
             Button { self.gain = nil; round += 1 } label: { Text("Rejouer").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent)
@@ -188,8 +204,9 @@ struct GamesView: View {
         let food = game.reward(score)
         // Pas de record pour une partie sans point.
         let isRecord = food > 0 && game.keep(score)
-        gain = Gain(score: score, food: food, isRecord: isRecord)
-        Task { await PetStore.won(food) }
+        let win = PetStore.won(food, isRecord: isRecord)
+        gain = Gain(score: score, food: food, coins: win.coins, mission: win.mission, isRecord: isRecord)
+        Task { await PetStore.push(PetStore.state()) }
     }
 }
 

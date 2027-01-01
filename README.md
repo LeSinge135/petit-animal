@@ -28,6 +28,8 @@ L'appli lit `remote.json` sur la branche `axolotl` à chaque ouverture. Un champ
 - `revision` : à augmenter pour que `species` et `accessory` remplacent le choix fait dans l'appli
 - `skin`, `accent`, `waterTop`, `waterBottom` : couleurs `#RRGGBB`
 - `dailyFood` : portions offertes chaque jour, `mealSize` : part du ventre remplie par une portion
+- `coinsPerPortion` : pièces par portion gagnée
+- `prices` : prix de la boutique, par exemple `{"chat": 100, "or": 500}`
 - `phrases` : 28 caractères au plus
 
 GitHub peut mettre quelques minutes à servir la nouvelle version du fichier.
