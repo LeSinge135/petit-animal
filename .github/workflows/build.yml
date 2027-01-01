@@ -56,15 +56,16 @@ jobs:
             sleep "$attente"
             xcrun simctl io "$ID" screenshot "captures/$nom.png"
           }
-          prendre 0-regles 30
-          prendre 1-mort 12 -rulesSeen YES -starve YES
-          prendre 2-apres 12 -rulesSeen YES -deadSpecies aucune
-          prendre 3-gain 50 -rulesSeen YES -game pluie -autostart YES
-          prendre 4-menu 12 -rulesSeen YES -game menu
-          prendre 5-boutique 12 -rulesSeen YES -shop YES -coins 320
+          prendre 0-galerie 30 -gallery YES
+          prendre 1-regles 12
+          prendre 2-mort 12 -rulesSeen YES -starve YES
+          prendre 3-menu 12 -rulesSeen YES -deadSpecies aucune -game menu
+          prendre 4-boutique 12 -rulesSeen YES -deadSpecies aucune -shop YES -coins 320
+          prendre 5-caisse 12 -rulesSeen YES -deadSpecies aucune -shop YES -chest YES
+          prendre 6-collection 12 -rulesSeen YES -deadSpecies aucune -shop YES -collection YES -tint galaxie -accessory aureole
           xcrun simctl launch "$ID" com.apple.Preferences
           sleep 8
-          xcrun simctl io "$ID" screenshot captures/6-ile.png
+          xcrun simctl io "$ID" screenshot captures/7-ile.png
       - uses: actions/upload-artifact@v4
         with:
           name: captures

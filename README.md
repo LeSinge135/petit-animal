@@ -23,14 +23,16 @@ iOS retire l'animal de l'île au bout de 8 heures : rouvrir l'appli le relance.
 
 L'appli lit `remote.json` sur la branche `axolotl` à chaque ouverture. Un champ à `null` garde la valeur normale.
 
-- `species` : `axolotl`, `chat`, `dragon`, `fantome`
-- `accessory` : `aucun`, `chapeau`, `lunettes`, `couronne`, `echarpe`
+- `species` : `axolotl`, `chat`, `pingouin`, `dragon`, `fantome`, `panda`
+- `accessory` : `aucun`, `echarpe`, `noeud`, `fleur`, `chapeau`, `lunettes`, `casque`, `couronne`, `aureole`
 - `revision` : à augmenter pour que `species` et `accessory` remplacent le choix fait dans l'appli
 - `skin`, `accent`, `waterTop`, `waterBottom` : couleurs `#RRGGBB`
 - `dailyFood` : portions offertes chaque jour, `mealSize` : part du ventre remplie par une portion
 - `coinsPerPortion` : pièces par portion gagnée
 - `dailyCoins` : pièces gagnables par jour
 - `missionCoins`, `recordCoins` : bonus de la mission du jour et d'un record
+- `chestPrice` : prix d'une caisse en pièces, 0 pour les retirer
+- `soon` : nom du skin annoncé, vide pour cacher la case
 - `deathHours` : heures le ventre vide avant la mort (24 au minimum)
 - `prices` : prix de la boutique, par exemple `{"chat": 100, "or": 500}`
 - `phrases` : 28 caractères au plus
