@@ -56,12 +56,12 @@ jobs:
             sleep "$attente"
             xcrun simctl io "$ID" screenshot "captures/$nom.png"
           }
-          prendre 0-chauffe 25 -gallery YES
-          prendre 1-gain 50 -game pluie -autostart YES
-          prendre 2-menu 12 -game menu
-          prendre 3-appli 12
-          prendre 4-boutique 12 -shop YES
-          prendre 5-boutique-chat 12 -shop YES -species chat -tint lavande -accessory lunettes -coins 320
+          prendre 0-regles 30
+          prendre 1-mort 12 -rulesSeen YES -starve YES
+          prendre 2-apres 12 -rulesSeen YES -deadSpecies aucune
+          prendre 3-gain 50 -rulesSeen YES -game pluie -autostart YES
+          prendre 4-menu 12 -rulesSeen YES -game menu
+          prendre 5-boutique 12 -rulesSeen YES -shop YES -coins 320
           xcrun simctl launch "$ID" com.apple.Preferences
           sleep 8
           xcrun simctl io "$ID" screenshot captures/6-ile.png

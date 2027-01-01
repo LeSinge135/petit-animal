@@ -29,6 +29,8 @@ L'appli lit `remote.json` sur la branche `axolotl` à chaque ouverture. Un champ
 - `skin`, `accent`, `waterTop`, `waterBottom` : couleurs `#RRGGBB`
 - `dailyFood` : portions offertes chaque jour, `mealSize` : part du ventre remplie par une portion
 - `coinsPerPortion` : pièces par portion gagnée
+- `missionCoins`, `recordCoins` : bonus de la mission du jour et d'un record
+- `deathHours` : heures le ventre vide avant la mort (24 au minimum)
 - `prices` : prix de la boutique, par exemple `{"chat": 100, "or": 500}`
 - `phrases` : 28 caractères au plus
 

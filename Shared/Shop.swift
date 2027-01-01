@@ -96,6 +96,13 @@ enum ShopItem: Hashable, Identifiable {
         own(id)
     }
 
+    /// Un animal mort n'est plus à nous. Ne vaut que pour ce qui s'achète en pièces.
+    func lose() {
+        let owned = Self.defaults.stringArray(forKey: "owned") ?? []
+        Self.defaults.set(owned.filter { $0 != id }, forKey: "owned")
+        if isWorn { Self.defaults.removeObject(forKey: slot) }
+    }
+
     private func keepWorn() {
         if let worn = Self.defaults.string(forKey: slot) { own(worn) }
     }

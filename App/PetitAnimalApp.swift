@@ -3,6 +3,10 @@ import SwiftUI
 
 @main
 struct PetitAnimalApp: App {
+    #if DEBUG
+    init() { if UserDefaults.standard.bool(forKey: "starve") { PetStore.starve() } }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG
@@ -18,6 +22,8 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("wantsLive") private var wantsLive = true
     @AppStorage("coins") private var coins = 0
+    @AppStorage("deadSpecies") private var dead = ""
+    @AppStorage("rulesSeen") private var rulesSeen = false
     @State private var config = RemoteConfig.saved
     @State private var state = PetStore.state()
     @State private var name = PetStore.name
@@ -57,15 +63,16 @@ struct ContentView: View {
                     .animation(.easeInOut(duration: 2).repeatForever(autoreverses: true), value: floating)
                     .onTapGesture { act(.play) }
                     .accessibilityAction(named: "Câlin") { act(.play) }
-                Text(gift > 0 ? "Cadeau du jour : +\(gift) \(state.look.species.food)" : "Touche-le pour un câlin")
-                    .font(.footnote)
+                Text(hint)
+                    .font(state.fullness <= 0 ? .headline : .footnote)
+                    .foregroundStyle(state.fullness <= 0 ? Color(red: 0.62, green: 0.07, blue: 0.10) : Color(red: 0.10, green: 0.22, blue: 0.32))
                 Spacer()
 
                 Button { shopping = true } label: {
                     HStack {
                         Label("Boutique", systemImage: "bag.fill")
                         Spacer()
-                        Text("🪙 \(coins)").monospacedDigit()
+                        coinText(coins).monospacedDigit()
                     }
                     .font(.headline)
                     .padding(.horizontal, 18)
@@ -99,6 +106,21 @@ struct ContentView: View {
             }
             .padding(24)
             .foregroundStyle(Color(red: 0.10, green: 0.22, blue: 0.32))
+
+            if let species = Species(rawValue: dead) {
+                GoodbyeView(species: species, name: name) { dead = "" } shop: {
+                    dead = ""
+                    shopping = true
+                }
+            }
+        }
+        .alert("Il compte sur toi", isPresented: .init(get: { !rulesSeen && dead.isEmpty }, set: { if !$0 { rulesSeen = true } })) {
+            Button("Compris") {
+                rulesSeen = true
+                Task { await Reminders.ask() }
+            }
+        } message: {
+            Text("Gagne sa nourriture dans les mini-jeux. S'il reste \(Int(min(720, max(24, config.deathHours ?? 72)))) heures le ventre vide, il meurt, et un animal acheté est à racheter. Autorise les notifications pour être prévenu à temps.")
         }
         .environment(\.colorScheme, .light)
         .onAppear { floating = true }
@@ -115,16 +137,18 @@ struct ContentView: View {
                 state = PetStore.state()
             }
         }
-        .onReceive(tick) { _ in if !busy { state = PetStore.state() } }
+        .onReceive(tick) { _ in if !busy { PetStore.checkDeath(); state = PetStore.state() } }
         .onChange(of: phase, initial: true) { _, new in
             guard new == .active else { return }
             Task {
+                PetStore.checkDeath()
                 let given = PetStore.claimDaily()
                 if given > 0 { gift = given }
                 await sync()
                 await RemoteConfig.refresh()
                 config = RemoteConfig.saved
                 await sync()
+                Reminders.schedule()
             }
         }
         .onChange(of: wantsLive) { _, _ in Task { await sync() } }
@@ -146,6 +170,14 @@ struct ContentView: View {
             Text(title).font(.subheadline.weight(.semibold)).frame(width: 64, alignment: .leading)
             ProgressView(value: value).tint(pink)
         }
+    }
+
+    private var hint: String {
+        if state.fullness <= 0 {
+            let hours = max(1, Int((PetStore.deathDate().timeIntervalSinceNow / 3600).rounded(.up)))
+            return "Ventre vide : il meurt dans \(hours) h"
+        }
+        return gift > 0 ? "Cadeau du jour : +\(gift) \(state.look.species.food)" : "Touche-le pour un câlin"
     }
 
     private func act(_ action: PetAction) {

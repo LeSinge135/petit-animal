@@ -137,7 +137,7 @@ struct GamesView: View {
     private var menu: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Text("Chaque partie rapporte à manger et des pièces 🪙")
+                Text("Chaque partie rapporte à manger et des pièces")
                     .font(.subheadline)
                 mission
                 ForEach(GameKind.allCases) { kind in
@@ -166,7 +166,8 @@ struct GamesView: View {
         return HStack {
             Text(finished ? "Mission du jour réussie" : "Mission du jour : \(PetStore.missionGames) parties").font(.headline)
             Spacer()
-            Text(finished ? "✅" : "\(done)/\(PetStore.missionGames) · \(PetStore.missionCoins) 🪙").font(.subheadline.weight(.semibold))
+            (finished ? Text("✅") : coinText(PetStore.missionCoins, color: ink, prefix: "\(done)/\(PetStore.missionGames) · "))
+                .font(.subheadline.weight(.semibold))
         }
         .padding(16)
         .background(Color(red: 1.0, green: 0.85, blue: 0.38), in: RoundedRectangle(cornerRadius: 20))
@@ -178,8 +179,8 @@ struct GamesView: View {
             PetView(look: look, mood: gain.food > 0 ? .playing : .hungry, size: 190)
             Text(game.says(gain.score)).font(.system(.largeTitle, design: .rounded).bold())
             if gain.isRecord { Text("Nouveau record !").font(.headline).foregroundStyle(pink) }
-            Text(gain.food > 0 ? "+\(gain.food) \(look.species.food)   +\(gain.coins) 🪙" : "Rien attrapé cette fois").font(.title2)
-            if gain.mission { Text("Mission du jour réussie : +\(PetStore.missionCoins) 🪙 compris") }
+            (gain.food > 0 ? coinText(gain.coins, prefix: "+\(gain.food) \(look.species.food)   +") : Text("Rien attrapé cette fois")).font(.title2)
+            if gain.mission { Text("Mission du jour réussie : bonus de \(PetStore.missionCoins) pièces compris") }
             Spacer()
             Button { self.gain = nil; round += 1 } label: { Text("Rejouer").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent)

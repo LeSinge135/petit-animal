@@ -82,6 +82,51 @@ enum PetStore {
         set { defaults.set(min(maxFood, max(0, newValue)), forKey: "food") }
     }
 
+    // MARK: Faim et mort
+
+    /// L'heure à laquelle le ventre descend à `level`.
+    private static func date(reaching level: Double, now: Date) -> Date {
+        _ = state(now: now)
+        let since = defaults.object(forKey: "fullnessDate") as? Date ?? now
+        return since.addingTimeInterval((defaults.double(forKey: "fullness") - level) * emptyAfter)
+    }
+
+    static func hungryDate(now: Date = Date()) -> Date { date(reaching: 0.3, now: now) }
+
+    static func deathDate(now: Date = Date()) -> Date {
+        // Le compte ne part jamais d'avant l'installation de cette règle.
+        let rule: Date
+        if let known = defaults.object(forKey: "deathRuleSince") as? Date { rule = known } else {
+            defaults.set(now, forKey: "deathRuleSince")
+            rule = now
+        }
+        let hours = min(720, max(24, RemoteConfig.saved.deathHours ?? 72))
+        return max(date(reaching: 0, now: now), rule).addingTimeInterval(hours * 3600)
+    }
+
+    /// Si l'animal est mort, le retire et laisse sa place à un axolotl en forme.
+    /// `deadSpecies` reste enregistré jusqu'à ce que l'écran d'adieu soit fermé.
+    @discardableResult
+    static func checkDeath(now: Date = Date()) -> Bool {
+        guard now >= deathDate(now: now) else { return false }
+        let species = look.species
+        defaults.set(species.rawValue, forKey: "deadSpecies")
+        ShopItem.species(species).lose()
+        save("fullness", 0.6, now)
+        save("joy", 0.7, now)
+        return true
+    }
+
+    #if DEBUG
+    /// Pour les captures : un chat oublié depuis 10 jours.
+    static func starve() {
+        let past = Date().addingTimeInterval(-10 * 24 * 3600)
+        ShopItem.species(.chat).wear()
+        save("fullness", 0.2, past)
+        defaults.set(past, forKey: "deathRuleSince")
+    }
+    #endif
+
     // MARK: Pièces
 
     private(set) static var coins: Int {
@@ -96,8 +141,8 @@ enum PetStore {
     }
 
     static let missionGames = 3
-    static let missionCoins = 30
-    static let recordCoins = 10
+    static var missionCoins: Int { min(500, max(0, RemoteConfig.saved.missionCoins ?? 15)) }
+    static var recordCoins: Int { min(500, max(0, RemoteConfig.saved.recordCoins ?? 5)) }
 
     private static func dayName(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
@@ -119,7 +164,7 @@ enum PetStore {
         defaults.set(dayName(now), forKey: "gamesDay")
         defaults.set(played, forKey: "gamesCount")
         let mission = played == missionGames
-        let gain = portions * min(50, max(1, RemoteConfig.saved.coinsPerPortion ?? 5))
+        let gain = portions * min(50, max(1, RemoteConfig.saved.coinsPerPortion ?? 2))
             + (isRecord ? recordCoins : 0) + (mission ? missionCoins : 0)
         coins += gain
         return (gain, mission)
@@ -131,7 +176,7 @@ enum PetStore {
         guard defaults.string(forKey: "giftDay") != day else { return 0 }
         defaults.set(day, forKey: "giftDay")
         let before = food
-        food += min(10, max(0, RemoteConfig.saved.dailyFood ?? 2))
+        food += min(10, max(0, RemoteConfig.saved.dailyFood ?? 0))
         return food - before
     }
 
@@ -181,6 +226,11 @@ enum PetStore {
     /// Nourrit ou amuse l'animal, montre sa réaction 2 secondes, puis revient au calme.
     static func act(_ action: PetAction) async {
         let now = Date()
+        if checkDeath(now: now) {
+            await push(state())
+            return
+        }
+        defer { Reminders.schedule() }
         let before = state(now: now)
         switch action {
         case .eat:

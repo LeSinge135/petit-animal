@@ -17,7 +17,11 @@ struct RemoteConfig: Codable {
     var mealSize: Double?
     /// Pièces par portion gagnée, et prix de la boutique par article.
     var coinsPerPortion: Int?
+    var missionCoins: Int?
+    var recordCoins: Int?
     var prices: [String: Int]?
+    /// Heures passées le ventre vide avant que l'animal meure. 24 au minimum.
+    var deathHours: Double?
     var sleepFrom: Int?
     var sleepTo: Int?
     var phrases: [String: String]?
