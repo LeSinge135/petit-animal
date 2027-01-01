@@ -7,7 +7,14 @@ struct PetView: View {
     var size: CGFloat
 
     private let ink = Color(red: 0.24, green: 0.10, blue: 0.20)
-    private var skin: Color { look.skinColor }
+    private var isLegend: Bool { look.legend == true }
+    private var skin: AnyShapeStyle {
+        guard isLegend else { return AnyShapeStyle(look.skinColor) }
+        return AnyShapeStyle(LinearGradient(
+            colors: [Color(red: 0.47, green: 0.80, blue: 1.0), Color(red: 0.74, green: 0.58, blue: 1.0), Color(red: 1.0, green: 0.60, blue: 0.84)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        ))
+    }
     private var accent: Color { look.accentColor }
 
     private var tilt: Double {
@@ -22,6 +29,8 @@ struct PetView: View {
         ZStack {
             back
             head
+            markings
+            if isLegend { stars }
             cheek(-1)
             cheek(1)
             if look.species == .chat { whiskers(-1); whiskers(1) }
@@ -38,7 +47,7 @@ struct PetView: View {
         .accessibilityLabel(look.species.title + ". " + mood.text)
     }
 
-    private var wearsOnTop: Bool { look.accessory == .chapeau || look.accessory == .couronne }
+    private var wearsOnTop: Bool { [.chapeau, .couronne, .casque].contains(look.accessory) }
 
     // MARK: Corps
 
@@ -56,9 +65,63 @@ struct PetView: View {
             wing(1)
             horn(-1)
             horn(1)
+        case .pingouin:
+            flipper(-1)
+            flipper(1)
+        case .panda:
+            roundEar(-1)
+            roundEar(1)
         case .fantome:
             EmptyView()
         }
+    }
+
+    /// Les taches claires du visage.
+    @ViewBuilder
+    private var markings: some View {
+        if look.species == .pingouin {
+            ZStack {
+                Circle().frame(width: size * 0.32, height: size * 0.32).offset(x: -size * 0.14, y: -size * 0.03)
+                Circle().frame(width: size * 0.32, height: size * 0.32).offset(x: size * 0.14, y: -size * 0.03)
+                Ellipse().frame(width: size * 0.52, height: size * 0.30).offset(y: size * 0.10)
+            }
+            .foregroundStyle(.white)
+            Triangle().fill(accent).frame(width: size * 0.11, height: size * 0.07)
+                .rotationEffect(.degrees(180)).offset(y: size * 0.035)
+        } else if look.species == .panda {
+            ZStack {
+                Ellipse().frame(width: size * 0.20, height: size * 0.17).offset(x: -size * 0.23, y: size * 0.07)
+                Ellipse().frame(width: size * 0.20, height: size * 0.17).offset(x: size * 0.23, y: size * 0.07)
+                Ellipse().frame(width: size * 0.24, height: size * 0.17).offset(y: size * 0.12)
+                Ellipse().frame(width: size * 0.09, height: size * 0.06).offset(x: -size * 0.17, y: -size * 0.15)
+                Ellipse().frame(width: size * 0.09, height: size * 0.06).offset(x: size * 0.17, y: -size * 0.15)
+            }
+            .foregroundStyle(Color(red: 1.0, green: 0.95, blue: 0.88))
+        }
+    }
+
+    private var stars: some View {
+        ZStack {
+            Image(systemName: "sparkle").font(.system(size: size * 0.09)).offset(x: -size * 0.05, y: -size * 0.18)
+            Image(systemName: "sparkle").font(.system(size: size * 0.06)).offset(x: size * 0.08, y: -size * 0.13)
+            Image(systemName: "sparkle").font(.system(size: size * 0.07)).offset(x: size * 0.13, y: size * 0.18)
+        }
+        .foregroundStyle(.white)
+    }
+
+    private func flipper(_ side: CGFloat) -> some View {
+        Ellipse().fill(skin)
+            .frame(width: size * 0.15, height: size * 0.32)
+            .rotationEffect(.degrees(Double(side) * -38))
+            .offset(x: side * size * 0.38, y: size * 0.08)
+    }
+
+    private func roundEar(_ side: CGFloat) -> some View {
+        ZStack {
+            Circle().fill(Color(red: 1.0, green: 0.95, blue: 0.88)).frame(width: size * 0.24, height: size * 0.24)
+            Circle().fill(accent).frame(width: size * 0.14, height: size * 0.14)
+        }
+        .offset(x: side * size * 0.25, y: -size * 0.23)
     }
 
     @ViewBuilder
@@ -151,7 +214,7 @@ struct PetView: View {
                 Curve(bend: 1).stroke(ink, style: line).frame(width: size * 0.18, height: size * 0.06)
             }
         }
-        .offset(y: size * 0.10)
+        .offset(y: size * (look.species == .pingouin ? 0.13 : 0.10))
     }
 
     // MARK: Accessoires
@@ -176,6 +239,32 @@ struct PetView: View {
                 .fill(Color(red: 1.0, green: 0.78, blue: 0.20))
                 .frame(width: size * 0.34, height: size * 0.19)
                 .offset(y: -size * 0.33)
+        case .noeud:
+            ZStack {
+                Triangle().frame(width: size * 0.14, height: size * 0.15).rotationEffect(.degrees(90)).offset(x: -size * 0.075)
+                Triangle().frame(width: size * 0.14, height: size * 0.15).rotationEffect(.degrees(-90)).offset(x: size * 0.075)
+                Circle().frame(width: size * 0.08, height: size * 0.08).brightness(-0.12)
+            }
+            .foregroundStyle(Color(red: 0.90, green: 0.22, blue: 0.42))
+            .offset(y: size * 0.27)
+        case .fleur:
+            ZStack {
+                ForEach(0..<5, id: \.self) { i in
+                    Circle().fill(.white).frame(width: size * 0.11, height: size * 0.11)
+                        .offset(y: -size * 0.07).rotationEffect(.degrees(Double(i) * 72))
+                }
+                Circle().fill(Color(red: 1.0, green: 0.78, blue: 0.20)).frame(width: size * 0.09, height: size * 0.09)
+            }
+            .offset(x: size * 0.20, y: -size * 0.24)
+        case .casque:
+            ZStack {
+                Circle().trim(from: 0.5, to: 1).stroke(ink, style: StrokeStyle(lineWidth: size * 0.05, lineCap: .round))
+                    .frame(width: size * 0.74, height: size * 0.66)
+                RoundedRectangle(cornerRadius: size * 0.05).fill(Color(red: 0.16, green: 0.72, blue: 0.68))
+                    .frame(width: size * 0.13, height: size * 0.22).offset(x: -size * 0.37, y: size * 0.04)
+                RoundedRectangle(cornerRadius: size * 0.05).fill(Color(red: 0.16, green: 0.72, blue: 0.68))
+                    .frame(width: size * 0.13, height: size * 0.22).offset(x: size * 0.37, y: size * 0.04)
+            }
         case .lunettes:
             ZStack {
                 lens(-1)

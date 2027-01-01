@@ -22,6 +22,10 @@ struct RemoteConfig: Codable {
     var missionCoins: Int?
     var recordCoins: Int?
     var prices: [String: Int]?
+    /// Prix d'un coffre en pièces, 0 pour les retirer.
+    var chestPrice: Int?
+    /// Le nom du skin annoncé en boutique. Vide, la case disparaît.
+    var soon: String?
     /// Heures passées le ventre vide avant que l'animal meure. 24 au minimum.
     var deathHours: Double?
     var sleepFrom: Int?

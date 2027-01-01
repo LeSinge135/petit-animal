@@ -140,6 +140,8 @@ enum PetStore {
         return true
     }
 
+    static func give(_ count: Int) { coins += max(0, count) }
+
     static let missionGames = 3
     static var missionCoins: Int { min(500, max(0, RemoteConfig.saved.missionCoins ?? 15)) }
     static var recordCoins: Int { min(500, max(0, RemoteConfig.saved.recordCoins ?? 5)) }
@@ -190,12 +192,14 @@ enum PetStore {
 
     static var look: PetLook {
         let config = RemoteConfig.saved
-        let tint = Tint(rawValue: defaults.string(forKey: "tint") ?? "")?.colors
+        let worn = Tint(rawValue: defaults.string(forKey: "tint") ?? "")
+        let tint = worn?.colors
         return PetLook(
             species: Species(rawValue: defaults.string(forKey: "species") ?? "") ?? .axolotl,
             accessory: Accessory(rawValue: defaults.string(forKey: "accessory") ?? "") ?? .aucun,
             skin: config.skin ?? tint?.skin,
-            accent: config.accent ?? tint?.accent
+            accent: config.accent ?? tint?.accent,
+            legend: config.skin == nil && worn == .galaxie
         )
     }
 

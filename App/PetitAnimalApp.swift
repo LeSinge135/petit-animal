@@ -221,18 +221,15 @@ struct ContentView: View {
 /// Tous les animaux, humeurs et accessoires sur un écran, pour les captures de GitHub.
 struct Gallery: View {
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 10) {
             ForEach(Species.allCases, id: \.self) { species in
-                HStack(spacing: 4) {
-                    ForEach(Accessory.allCases, id: \.self) {
-                        PetView(look: PetLook(species: species, accessory: $0), mood: .happy, size: 70)
-                    }
+                HStack(spacing: 2) {
+                    ForEach(Accessory.allCases.prefix(4), id: \.self) { PetView(look: PetLook(species: species, accessory: $0), mood: .happy, size: 86) }
                 }
-                HStack(spacing: 4) {
-                    ForEach([PetMood.hungry, .asleep, .eating, .playing], id: \.self) {
-                        PetView(look: PetLook(species: species), mood: $0, size: 70)
+                HStack(spacing: 2) {
+                    ForEach(Accessory.allCases.suffix(4), id: \.self) {
+                        PetView(look: PetLook(species: species, accessory: $0, skin: "#BD94FF", accent: "#5B3FD6", legend: $0 == .casque), mood: $0 == .couronne ? .hungry : .happy, size: 86)
                     }
-                    PetView(look: PetLook(species: species, accessory: .chapeau), mood: .happy, size: 28)
                 }
             }
         }

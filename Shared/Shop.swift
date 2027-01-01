@@ -2,7 +2,7 @@ import Foundation
 
 /// Une teinte remplace les couleurs de l'animal, quel qu'il soit.
 enum Tint: String, CaseIterable {
-    case origine, menthe, lavande, braise, or
+    case origine, menthe, lavande, braise, or, galaxie
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum Tint: String, CaseIterable {
         case .lavande: return "Lavande"
         case .braise: return "Braise"
         case .or: return "Or"
+        case .galaxie: return "Galaxie"
         }
     }
 
@@ -21,7 +22,55 @@ enum Tint: String, CaseIterable {
         case .lavande: return ("#CDB9FF", "#7B5BD6")
         case .braise: return ("#FF9A78", "#C93A22")
         case .or: return ("#FFD35A", "#C98A00")
+        case .galaxie: return ("#BD94FF", "#5B3FD6")
         }
+    }
+}
+
+enum Rarity: String, CaseIterable {
+    case commun = "Commun", rare = "Rare", epique = "Épique", legendaire = "Légendaire"
+
+    /// Les chances dans un coffre, sur 100. Elles sont affichées dans la boutique.
+    var chance: Int {
+        switch self {
+        case .commun: return 70
+        case .rare: return 25
+        case .epique: return 4
+        case .legendaire: return 1
+        }
+    }
+}
+
+/// Un coffre s'ouvre avec les pièces gagnées en jouant. Il ne doit jamais
+/// être vendu en argent réel, ni les pièces si les coffres existent.
+@MainActor
+enum Chest {
+    static let refund = 40
+
+    /// 0 dans remote.json retire les coffres de la boutique.
+    static var price: Int { min(9999, max(0, RemoteConfig.saved.chestPrice ?? 80)) }
+
+    enum Prize: Hashable {
+        case item(ShopItem, Rarity)
+        case coins(Int, Rarity)
+    }
+
+    static func open() -> Prize? {
+        guard PetStore.spend(price) else { return nil }
+        var roll = Int.random(in: 0..<100)
+        var rarity = Rarity.commun
+        for value in Rarity.allCases {
+            rarity = value
+            if roll < value.chance { break }
+            roll -= value.chance
+        }
+        let left = (ShopItem.accessories + ShopItem.tints).filter { $0.rarity == rarity && !$0.isOwned }
+        guard let item = left.randomElement() else {
+            PetStore.give(refund)
+            return .coins(refund, rarity)
+        }
+        item.keep()
+        return .item(item, rarity)
     }
 }
 
@@ -56,11 +105,15 @@ enum ShopItem: Hashable, Identifiable {
         switch self {
         case .species(.axolotl), .accessory(.aucun), .tint(.origine): return 0
         case .species(.chat): return 150
+        case .species(.pingouin): return 200
         case .species(.dragon), .species(.fantome): return 300
-        case .accessory(.echarpe): return 60
+        case .species(.panda): return 450
+        case .accessory(.echarpe), .accessory(.noeud), .accessory(.fleur): return 60
         case .accessory(.chapeau), .accessory(.lunettes): return 90
+        case .accessory(.casque): return 120
         case .accessory(.couronne): return 250
         case .tint(.or): return 400
+        case .tint(.galaxie): return 1500
         case .tint: return 120
         }
     }
@@ -68,6 +121,17 @@ enum ShopItem: Hashable, Identifiable {
     var price: Int {
         guard standardPrice > 0 else { return 0 }
         return min(9999, max(0, RemoteConfig.saved.prices?[id] ?? standardPrice))
+    }
+
+    /// Les articles gratuits et les animaux ne sont pas dans les coffres.
+    var rarity: Rarity? {
+        switch self {
+        case .species, .accessory(.aucun), .tint(.origine): return nil
+        case .accessory(.echarpe), .accessory(.noeud), .accessory(.fleur), .tint(.menthe), .tint(.lavande): return .commun
+        case .accessory(.chapeau), .accessory(.lunettes), .accessory(.casque), .tint(.braise): return .rare
+        case .accessory(.couronne), .tint(.or): return .epique
+        case .tint(.galaxie): return .legendaire
+        }
     }
 
     private var slot: String {
@@ -95,6 +159,9 @@ enum ShopItem: Hashable, Identifiable {
         Self.defaults.set(id, forKey: slot)
         own(id)
     }
+
+    /// Range l'article sans le mettre.
+    func keep() { own(id) }
 
     /// Un animal mort n'est plus à nous. Ne vaut que pour ce qui s'achète en pièces.
     func lose() {

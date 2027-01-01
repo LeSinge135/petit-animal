@@ -16,6 +16,8 @@
   "recordCoins": 5,
   "deathHours": 72,
   "prices": {},
+  "chestPrice": 80,
+  "soon": "SOON",
   "sleepFrom": 23,
   "sleepTo": 7,
   "phrases": {
