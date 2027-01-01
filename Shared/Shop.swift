@@ -2,7 +2,7 @@ import Foundation
 
 /// Une teinte remplace les couleurs de l'animal, quel qu'il soit.
 enum Tint: String, CaseIterable {
-    case origine, menthe, lavande, braise, or, galaxie
+    case origine, menthe, lavande, braise, bonbon, or, galaxie
 
     var title: String {
         switch self {
@@ -10,6 +10,7 @@ enum Tint: String, CaseIterable {
         case .menthe: return "Menthe"
         case .lavande: return "Lavande"
         case .braise: return "Braise"
+        case .bonbon: return "Bonbon"
         case .or: return "Or"
         case .galaxie: return "Galaxie"
         }
@@ -21,6 +22,7 @@ enum Tint: String, CaseIterable {
         case .menthe: return ("#A8EBD3", "#2BA584")
         case .lavande: return ("#CDB9FF", "#7B5BD6")
         case .braise: return ("#FF9A78", "#C93A22")
+        case .bonbon: return ("#FFA6DF", "#2FA9D6")
         case .or: return ("#FFD35A", "#C98A00")
         case .galaxie: return ("#BD94FF", "#5B3FD6")
         }
@@ -28,12 +30,12 @@ enum Tint: String, CaseIterable {
 }
 
 enum Rarity: String, CaseIterable {
-    case commun = "Commun", rare = "Rare", epique = "Épique", legendaire = "Légendaire"
+    case basique = "Basique", rare = "Rare", epique = "Épique", legendaire = "Légendaire"
 
     /// Les chances dans un coffre, sur 100. Elles sont affichées dans la boutique.
     var chance: Int {
         switch self {
-        case .commun: return 70
+        case .basique: return 70
         case .rare: return 25
         case .epique: return 4
         case .legendaire: return 1
@@ -41,11 +43,18 @@ enum Rarity: String, CaseIterable {
     }
 }
 
-/// Un coffre s'ouvre avec les pièces gagnées en jouant. Il ne doit jamais
-/// être vendu en argent réel, ni les pièces si les coffres existent.
+/// Une caisse s'ouvre avec les pièces gagnées en jouant. Il ne doit jamais
+/// être vendue en argent réel, ni les pièces tant que les caisses existent.
 @MainActor
 enum Chest {
     static let refund = 40
+    /// Au plus tard à la 50e caisse sans légendaire, elle est garantie.
+    static let sureAfter = 50
+
+    private(set) static var sinceLegend: Int {
+        get { UserDefaults.standard.integer(forKey: "chestsSinceLegend") }
+        set { UserDefaults.standard.set(newValue, forKey: "chestsSinceLegend") }
+    }
 
     /// 0 dans remote.json retire les coffres de la boutique.
     static var price: Int { min(9999, max(0, RemoteConfig.saved.chestPrice ?? 80)) }
@@ -58,13 +67,15 @@ enum Chest {
     static func open() -> Prize? {
         guard PetStore.spend(price) else { return nil }
         var roll = Int.random(in: 0..<100)
-        var rarity = Rarity.commun
+        var rarity = Rarity.basique
         for value in Rarity.allCases {
             rarity = value
             if roll < value.chance { break }
             roll -= value.chance
         }
-        let left = (ShopItem.accessories + ShopItem.tints).filter { $0.rarity == rarity && !$0.isOwned }
+        if sinceLegend + 1 >= sureAfter { rarity = .legendaire }
+        sinceLegend = rarity == .legendaire ? 0 : sinceLegend + 1
+        let left = ShopItem.collection.filter { $0.rarity == rarity && !$0.isOwned }
         guard let item = left.randomElement() else {
             PetStore.give(refund)
             return .coins(refund, rarity)
@@ -83,6 +94,16 @@ enum ShopItem: Hashable, Identifiable {
     static let animals = Species.allCases.map(ShopItem.species)
     static let accessories = Accessory.allCases.map(ShopItem.accessory)
     static let tints = Tint.allCases.map(ShopItem.tint)
+    /// Tout ce que les caisses peuvent contenir.
+    static let collection = (accessories + tints).filter { $0.rarity != nil }
+
+    /// Ces objets ne sont pas en boutique : on ne les trouve que dans les caisses.
+    var isExclusive: Bool {
+        switch self {
+        case .accessory(.aureole), .tint(.bonbon), .tint(.or), .tint(.galaxie): return true
+        default: return false
+        }
+    }
 
     /// Le nom utilisé aussi dans `prices` de remote.json.
     var id: String {
@@ -111,7 +132,7 @@ enum ShopItem: Hashable, Identifiable {
         case .accessory(.echarpe), .accessory(.noeud), .accessory(.fleur): return 60
         case .accessory(.chapeau), .accessory(.lunettes): return 90
         case .accessory(.casque): return 120
-        case .accessory(.couronne): return 250
+        case .accessory(.couronne), .accessory(.aureole): return 250
         case .tint(.or): return 400
         case .tint(.galaxie): return 1500
         case .tint: return 120
@@ -119,7 +140,7 @@ enum ShopItem: Hashable, Identifiable {
     }
 
     var price: Int {
-        guard standardPrice > 0 else { return 0 }
+        guard standardPrice > 0, !isExclusive else { return standardPrice }
         return min(9999, max(0, RemoteConfig.saved.prices?[id] ?? standardPrice))
     }
 
@@ -127,9 +148,9 @@ enum ShopItem: Hashable, Identifiable {
     var rarity: Rarity? {
         switch self {
         case .species, .accessory(.aucun), .tint(.origine): return nil
-        case .accessory(.echarpe), .accessory(.noeud), .accessory(.fleur), .tint(.menthe), .tint(.lavande): return .commun
-        case .accessory(.chapeau), .accessory(.lunettes), .accessory(.casque), .tint(.braise): return .rare
-        case .accessory(.couronne), .tint(.or): return .epique
+        case .accessory(.echarpe), .accessory(.noeud), .accessory(.fleur), .tint(.menthe), .tint(.lavande): return .basique
+        case .accessory(.chapeau), .accessory(.lunettes), .accessory(.casque), .tint(.braise), .tint(.bonbon): return .rare
+        case .accessory(.couronne), .accessory(.aureole), .tint(.or): return .epique
         case .tint(.galaxie): return .legendaire
         }
     }
@@ -183,7 +204,7 @@ enum ShopItem: Hashable, Identifiable {
 
     @MainActor
     func buy() -> Bool {
-        guard !isOwned, PetStore.spend(price) else { return false }
+        guard !isOwned, !isExclusive, PetStore.spend(price) else { return false }
         wear()
         return true
     }

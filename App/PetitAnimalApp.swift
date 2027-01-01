@@ -224,7 +224,7 @@ struct Gallery: View {
         VStack(spacing: 10) {
             ForEach(Species.allCases, id: \.self) { species in
                 HStack(spacing: 2) {
-                    ForEach(Accessory.allCases.prefix(4), id: \.self) { PetView(look: PetLook(species: species, accessory: $0), mood: .happy, size: 86) }
+                    ForEach(Accessory.allCases.prefix(5), id: \.self) { PetView(look: PetLook(species: species, accessory: $0), mood: .happy, size: 74) }
                 }
                 HStack(spacing: 2) {
                     ForEach(Accessory.allCases.suffix(4), id: \.self) {

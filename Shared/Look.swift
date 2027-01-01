@@ -49,7 +49,7 @@ enum Species: String, Codable, Hashable, CaseIterable {
 }
 
 enum Accessory: String, Codable, Hashable, CaseIterable {
-    case aucun, echarpe, noeud, fleur, chapeau, lunettes, casque, couronne
+    case aucun, echarpe, noeud, fleur, chapeau, lunettes, casque, couronne, aureole
 
     var title: String {
         switch self {
@@ -61,6 +61,7 @@ enum Accessory: String, Codable, Hashable, CaseIterable {
         case .noeud: return "Nœud"
         case .fleur: return "Fleur"
         case .casque: return "Casque audio"
+        case .aureole: return "Auréole"
         }
     }
 }

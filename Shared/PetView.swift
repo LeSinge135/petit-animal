@@ -47,7 +47,7 @@ struct PetView: View {
         .accessibilityLabel(look.species.title + ". " + mood.text)
     }
 
-    private var wearsOnTop: Bool { [.chapeau, .couronne, .casque].contains(look.accessory) }
+    private var wearsOnTop: Bool { [.chapeau, .couronne, .casque, .aureole].contains(look.accessory) }
 
     // MARK: Corps
 
@@ -239,6 +239,10 @@ struct PetView: View {
                 .fill(Color(red: 1.0, green: 0.78, blue: 0.20))
                 .frame(width: size * 0.34, height: size * 0.19)
                 .offset(y: -size * 0.33)
+        case .aureole:
+            Ellipse().stroke(Color(red: 1.0, green: 0.82, blue: 0.25), lineWidth: max(1.5, size * 0.045))
+                .frame(width: size * 0.38, height: size * 0.11)
+                .offset(y: -size * 0.39)
         case .noeud:
             ZStack {
                 Triangle().frame(width: size * 0.14, height: size * 0.15).rotationEffect(.degrees(90)).offset(x: -size * 0.075)

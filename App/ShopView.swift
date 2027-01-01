@@ -8,6 +8,9 @@ struct ShopView: View {
     @State private var wanted: ShopItem?
     @State private var missing: Int?
     @State private var prize: Chest.Prize?
+    @State private var tab = Tab.shop
+
+    private enum Tab { case shop, collection }
 
     private let ink = Color(red: 0.10, green: 0.22, blue: 0.32)
     private let pink = Color(red: 0.93, green: 0.33, blue: 0.49)
@@ -28,15 +31,24 @@ struct ShopView: View {
             }
             .padding(.horizontal, 20)
 
+            Picker("Rayon", selection: $tab) {
+                Text("Boutique").tag(Tab.shop)
+                Text("Collection").tag(Tab.collection)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 20)
+
             ScrollView {
+                if tab == .collection { collection } else {
                 VStack(alignment: .leading, spacing: 12) {
                     if Chest.price > 0 { chest }
                     section("Animaux", ShopItem.animals)
-                    section("Accessoires", ShopItem.accessories)
-                    section("Skins", ShopItem.tints)
+                    section("Accessoires", ShopItem.accessories.filter { !$0.isExclusive })
+                    section("Skins", ShopItem.tints.filter { !$0.isExclusive })
                     if let soon = RemoteConfig.saved.soon, !soon.isEmpty { soonTile(String(soon.prefix(16))) }
                 }
                 .padding(20)
+                }
             }
         }
         .padding(.top, 8)
@@ -47,7 +59,8 @@ struct ShopView: View {
         )
         .overlay { if let prize { reveal(prize) } }
         #if DEBUG
-        .onAppear { if UserDefaults.standard.bool(forKey: "chest") { prize = .item(.tint(.galaxie), .legendaire) } }
+        .onAppear { if UserDefaults.standard.bool(forKey: "chest") { prize = .item(.tint(.galaxie), .legendaire) }
+            if UserDefaults.standard.bool(forKey: "collection") { tab = .collection } }
         #endif
         .environment(\.colorScheme, .light)
         .alert(wanted.map { "Acheter « \($0.title) » ?" } ?? "", isPresented: .init(get: { wanted != nil }, set: { if !$0 { wanted = nil } }), presenting: wanted) { item in
@@ -65,7 +78,59 @@ struct ShopView: View {
         }
     }
 
-    // MARK: Coffre
+    // MARK: Collection
+
+    private func tone(_ rarity: Rarity) -> Color {
+        switch rarity {
+        case .basique: return Color(red: 0.33, green: 0.41, blue: 0.50)
+        case .rare: return Color(red: 0.10, green: 0.40, blue: 0.80)
+        case .epique: return Color(red: 0.52, green: 0.22, blue: 0.78)
+        case .legendaire: return Color(red: 0.70, green: 0.40, blue: 0.0)
+        }
+    }
+
+    private var collection: some View {
+        let all = ShopItem.collection
+        let found = all.filter(\.isOwned).count
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("\(found) sur \(all.count) débloqués").font(.headline)
+            ProgressView(value: Double(found), total: Double(all.count)).tint(pink)
+            ForEach(Rarity.allCases, id: \.self) { rarity in
+                Text(rarity.rawValue).font(.title3.bold()).foregroundStyle(tone(rarity))
+                    .padding(.top, 8).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(all.filter { $0.rarity == rarity }) { piece($0, rarity) }
+                }
+            }
+        }
+        .padding(20)
+    }
+
+    /// Noir tant que l'objet n'est pas débloqué. Une fois débloqué, on le met d'un toucher.
+    private func piece(_ item: ShopItem, _ rarity: Rarity) -> some View {
+        let owned = item.isOwned
+        return Button {
+            item.wear()
+            refresh()
+        } label: {
+            VStack(spacing: 6) {
+                PetView(look: preview(item), mood: .happy, size: 70)
+                    .colorMultiply(owned ? .white : .black)
+                    .overlay { if !owned { Text("?").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.white) } }
+                Text(owned ? item.title : "???").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(item.isWorn ? "Porté" : owned ? "Mettre" : item.isExclusive ? "Caisse" : "Boutique").font(.caption)
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(.white.opacity(owned ? 0.85 : 0.45), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(tone(rarity), lineWidth: owned ? 2 : 0))
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(owned && !item.isWorn)
+        .accessibilityLabel(owned ? item.title : "Objet à débloquer, \(rarity.rawValue)")
+    }
+
+    // MARK: Caisse
 
     private var odds: String {
         Rarity.allCases.map { "\($0.rawValue) \($0.chance) %" }.joined(separator: " · ")
@@ -76,11 +141,12 @@ struct ShopView: View {
             HStack(spacing: 14) {
                 Text("🎁").font(.system(size: 48))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Coffre surprise").font(.title3.bold())
-                    Text("Un accessoire ou un skin que tu n'as pas encore.").font(.subheadline)
+                    Text("Caisse surprise").font(.title3.bold())
+                    Text("Un objet que tu n'as pas encore, parfois introuvable en boutique.").font(.subheadline)
                 }
             }
             Text(odds + ". Catégorie déjà complète : \(Chest.refund) pièces rendues.").font(.footnote)
+            Text("Légendaire garanti dans \(max(1, Chest.sureAfter - Chest.sinceLegend)) caisses au plus tard.").font(.footnote)
             Button {
                 if coins < Chest.price { missing = Chest.price - coins } else {
                     withAnimation(.spring) { prize = Chest.open() }
@@ -104,7 +170,7 @@ struct ShopView: View {
             VStack(spacing: 14) {
                 switch prize {
                 case .item(let item, let rarity):
-                    Text(rarity.rawValue).font(.headline).foregroundStyle(pink)
+                    Text(rarity.rawValue).font(.headline).foregroundStyle(tone(rarity))
                     PetView(look: preview(item), mood: .playing, size: 170)
                     Text(item.title).font(.system(.title, design: .rounded).bold())
                     Button {
@@ -158,9 +224,6 @@ struct ShopView: View {
             VStack(spacing: 8) {
                 PetView(look: preview(item), mood: .happy, size: 92)
                 Text(item.title).font(.headline)
-                if item.rarity == .legendaire {
-                    Text("Légendaire").font(.caption.bold()).foregroundStyle(Color(red: 0.36, green: 0.25, blue: 0.84))
-                }
                 (item.isWorn ? Text("Porté") : item.isOwned ? Text("Mettre") : coinText(item.price, color: Color(red: 1, green: 0.88, blue: 0.45)))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(item.isWorn ? ink : .white)
