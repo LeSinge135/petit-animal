@@ -52,7 +52,7 @@ struct RemoteConfig: Codable {
         let revision = config.revision ?? 0
         guard revision != defaults.integer(forKey: "revision") else { return }
         defaults.set(revision, forKey: "revision")
-        if let value = config.species, let species = Species(rawValue: value) { ShopItem.species(species).wear() }
+        if let value = config.species, let species = Species(rawValue: value), species != .perso { ShopItem.species(species).wear() }
         if let value = config.accessory, let accessory = Accessory(rawValue: value) { ShopItem.accessory(accessory).wear() }
     }
 

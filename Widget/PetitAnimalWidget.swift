@@ -19,6 +19,7 @@ struct PetLiveActivity: Widget {
             let mood = context.state.mood(stale: context.isStale)
             HStack(spacing: 14) {
                 PetView(look: context.state.look, mood: mood, size: 76)
+                    .environment(\.petPhoto, context.attributes.photo.flatMap(UIImage.init))
                 VStack(alignment: .leading, spacing: 8) {
                     Text(context.attributes.name).font(.headline).lineLimit(1)
                     Text(context.state.says(stale: context.isStale)).font(.subheadline).foregroundStyle(.secondary)
@@ -35,6 +36,7 @@ struct PetLiveActivity: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     PetView(look: context.state.look, mood: mood, size: 68)
+                    .environment(\.petPhoto, context.attributes.photo.flatMap(UIImage.init))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 6) {
@@ -54,10 +56,12 @@ struct PetLiveActivity: Widget {
                 }
             } compactLeading: {
                 PetView(look: context.state.look, mood: mood, size: 28)
+                    .environment(\.petPhoto, context.attributes.photo.flatMap(UIImage.init))
             } compactTrailing: {
                 Image(systemName: mood.symbol).foregroundStyle(pink)
             } minimal: {
                 PetView(look: context.state.look, mood: mood, size: 24)
+                    .environment(\.petPhoto, context.attributes.photo.flatMap(UIImage.init))
             }
             .keylineTint(pink)
         }

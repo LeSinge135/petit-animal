@@ -4,16 +4,24 @@ import SwiftUI
 @main
 struct PetitAnimalApp: App {
     #if DEBUG
-    init() { if UserDefaults.standard.bool(forKey: "starve") { PetStore.starve() } }
+    init() {
+        if UserDefaults.standard.bool(forKey: "starve") { PetStore.starve() }
+        if UserDefaults.standard.bool(forKey: "photo") { CustomPet.shared.useSample() }
+    }
     #endif
+
+    @ObservedObject private var custom = CustomPet.shared
 
     var body: some Scene {
         WindowGroup {
+            Group {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "gallery") { Gallery() } else { ContentView() }
             #else
             ContentView()
             #endif
+            }
+            .environment(\.petPhoto, custom.image)
         }
     }
 }
@@ -128,7 +136,7 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $shopping) {
             ShopView {
                 shopping = false
-                state = PetStore.state()
+                Task { await sync() }
             }
         }
         .fullScreenCover(isPresented: $playing) {
@@ -207,7 +215,7 @@ struct ContentView: View {
             problem = "Active « Activités en direct » pour Axo dans Réglages."
             return
         }
-        if restart || !PetStore.isLive || PetStore.liveIsOld {
+        if restart || !PetStore.isLive || PetStore.liveIsOld || PetStore.photoChanged {
             do { try await PetStore.start() } catch {
                 problem = "Impossible de lancer l'île : \(error.localizedDescription)"
             }

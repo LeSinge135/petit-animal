@@ -134,6 +134,7 @@ enum ShopItem: Hashable, Identifiable {
         case .species(.pingouin): return 200
         case .species(.dragon), .species(.fantome): return 300
         case .species(.panda): return 450
+        case .species(.perso): return 1000
         case .accessory(.echarpe), .accessory(.noeud), .accessory(.fleur): return 60
         case .accessory(.chapeau), .accessory(.lunettes): return 90
         case .accessory(.casque): return 120

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Species: String, Codable, Hashable, CaseIterable {
-    case axolotl, chat, pingouin, dragon, fantome, panda
+    case axolotl, chat, pingouin, dragon, fantome, panda, perso
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum Species: String, Codable, Hashable, CaseIterable {
         case .fantome: return "Fantôme"
         case .pingouin: return "Pingouin"
         case .panda: return "Panda roux"
+        case .perso: return "Le tien"
         }
     }
 
@@ -22,6 +23,7 @@ enum Species: String, Codable, Hashable, CaseIterable {
         case .fantome: return "🍬"
         case .pingouin: return "🦑"
         case .panda: return "🍇"
+        case .perso: return "🍪"
         }
     }
 
@@ -33,6 +35,7 @@ enum Species: String, Codable, Hashable, CaseIterable {
         case .fantome: return "#F4F1FF"
         case .pingouin: return "#5B78B8"
         case .panda: return "#E0733F"
+        case .perso: return "#C9CFE0"
         }
     }
 
@@ -44,6 +47,7 @@ enum Species: String, Codable, Hashable, CaseIterable {
         case .fantome: return "#9C8CF0"
         case .pingouin: return "#F29A2E"
         case .panda: return "#8A3A22"
+        case .perso: return "#6B7AA8"
         }
     }
 }

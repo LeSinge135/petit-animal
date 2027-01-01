@@ -57,6 +57,8 @@ struct PetAttributes: ActivityAttributes {
     }
 
     var name: String
+    /// La petite version de l'image personnalisée. Le tout doit tenir dans 4 Ko.
+    var photo: Data?
 }
 
 /// L'état de l'animal. Il vit dans l'appli : les boutons de l'île
@@ -285,9 +287,14 @@ enum PetStore {
     }
 
     /// iOS arrête une activité au bout de 8 h : on repart donc de zéro à chaque lancement.
+    private static var photo: Data? { look.species == .perso ? defaults.data(forKey: "persoMini") : nil }
+
+    /// L'image est fixée au lancement de l'activité : si elle change, il faut la relancer.
+    static var photoChanged: Bool { Activity<PetAttributes>.activities.contains { $0.attributes.photo != photo } }
+
     static func start() async throws {
         await stop()
-        _ = try Activity.request(attributes: PetAttributes(name: name), content: content(state()), pushType: nil)
+        _ = try Activity.request(attributes: PetAttributes(name: name, photo: photo), content: content(state()), pushType: nil)
         defaults.set(Date(), forKey: "liveSince")
     }
 

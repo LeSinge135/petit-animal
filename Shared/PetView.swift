@@ -6,6 +6,8 @@ struct PetView: View {
     var mood: PetMood
     var size: CGFloat
 
+    @Environment(\.petPhoto) private var photo
+
     private let ink = Color(red: 0.24, green: 0.10, blue: 0.20)
     private var isLegend: Bool { look.legend == true }
     private var skin: AnyShapeStyle {
@@ -27,16 +29,7 @@ struct PetView: View {
 
     var body: some View {
         ZStack {
-            back
-            head
-            markings
-            if isLegend { stars }
-            cheek(-1)
-            cheek(1)
-            if look.species == .chat { whiskers(-1); whiskers(1) }
-            eye(-1)
-            eye(1)
-            mouth
+            if look.species == .perso { picture } else { drawing }
             accessory
             extra
         }
@@ -45,6 +38,38 @@ struct PetView: View {
         .rotationEffect(.degrees(tilt))
         .accessibilityElement()
         .accessibilityLabel(look.species.title + ". " + mood.text)
+    }
+
+    @ViewBuilder
+    private var drawing: some View {
+        back
+        head
+        markings
+        if isLegend { stars }
+        cheek(-1)
+        cheek(1)
+        if look.species == .chat { whiskers(-1); whiskers(1) }
+        eye(-1)
+        eye(1)
+        mouth
+    }
+
+    /// L'image de la personne n'a pas de visage dessiné : son humeur passe par la couleur et le mouvement.
+    @ViewBuilder
+    private var picture: some View {
+        if let photo {
+            Image(uiImage: photo)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.88, height: size * 0.74)
+                .saturation(mood == .hungry ? 0.35 : 1)
+                .scaleEffect(mood == .eating || mood == .playing ? 1.08 : 1)
+        } else {
+            Circle()
+                .strokeBorder(accent, style: StrokeStyle(lineWidth: max(1.5, size * 0.03), dash: [size * 0.07]))
+                .frame(width: size * 0.66, height: size * 0.66)
+                .overlay(Image(systemName: "photo.badge.plus").font(.system(size: size * 0.24)).foregroundStyle(accent))
+        }
     }
 
     private var wearsOnTop: Bool { [.chapeau, .couronne, .casque, .aureole].contains(look.accessory) }
@@ -71,7 +96,7 @@ struct PetView: View {
         case .panda:
             roundEar(-1)
             roundEar(1)
-        case .fantome:
+        case .fantome, .perso:
             EmptyView()
         }
     }

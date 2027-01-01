@@ -37,6 +37,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
+      - name: Essayer le détourage
+        continue-on-error: true
+        run: |
+          mkdir -p captures
+          swiftc App/Cutout.swift tests/main.swift -o essai
+          ./essai
       - name: Compiler pour le simulateur
         run: |
           xcodebuild -project PetitAnimal.xcodeproj -scheme PetitAnimal \
@@ -56,14 +62,13 @@ jobs:
             sleep "$attente"
             xcrun simctl io "$ID" screenshot "captures/$nom.png"
           }
-          prendre 0-galerie 30 -gallery YES
-          prendre 1-regles 12
-          prendre 2-mort 12 -rulesSeen YES -starve YES
-          prendre 2b-accueil 20 -rulesSeen YES -deadSpecies aucune
-          prendre 3-menu 12 -rulesSeen YES -deadSpecies aucune -game menu
-          prendre 4-boutique 12 -rulesSeen YES -deadSpecies aucune -shop YES -coins 320
-          prendre 5-caisse 12 -rulesSeen YES -deadSpecies aucune -shop YES -chest YES
-          prendre 6-collection 12 -rulesSeen YES -deadSpecies aucune -shop YES -collection YES -shards 27 -tint galaxie -accessory aureole
+          prendre 0-menu 30 -rulesSeen YES -game menu
+          prendre 1-pluie 9 -rulesSeen YES -game pluie -autostart YES
+          prendre 2-bulles 6 -rulesSeen YES -game bulles -autostart YES
+          prendre 3-gain 60 -rulesSeen YES -game pluie -autostart YES
+          prendre 4-tremble 10 -rulesSeen YES -shop YES -shaking YES
+          prendre 5-creer 10 -rulesSeen YES -photo YES -shop YES -create YES -coins 1200
+          prendre 6-perso 12 -rulesSeen YES -species perso -accessory couronne
           xcrun simctl launch "$ID" com.apple.Preferences
           sleep 8
           xcrun simctl io "$ID" screenshot captures/7-ile.png

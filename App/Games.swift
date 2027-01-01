@@ -15,8 +15,8 @@ enum GameKind: String, CaseIterable, Identifiable {
 
     var rule: String {
         switch self {
-        case .pluie: return "Glisse ton doigt pour attraper à manger. Évite les cailloux : ils te coûtent 2 points."
-        case .bulles: return "Touche les bulles de nourriture. Ne touche pas les bombes : elles te coûtent 2 points."
+        case .pluie: return "Glisse ton doigt pour attraper à manger. Enchaîne sans rien rater pour multiplier tes points. Un caillou te coûte une vie."
+        case .bulles: return "Éclate les bulles de nourriture avant qu'elles s'échappent. Une bulle ratée ou une bombe te coûte une vie."
         case .memory: return "Retrouve les 6 paires en retournant le moins de cartes possible."
         }
     }
@@ -35,8 +35,7 @@ enum GameKind: String, CaseIterable, Identifiable {
     /// De 0 à 5 portions.
     func reward(_ score: Int) -> Int {
         switch self {
-        case .pluie: return score <= 0 ? 0 : min(5, max(1, score / 4))
-        case .bulles: return score <= 0 ? 0 : min(5, max(1, score / 5))
+        case .pluie, .bulles: return [1, 25, 70, 150, 300].filter { score >= $0 }.count
         case .memory:
             switch score {
             case ...9: return 5
@@ -48,7 +47,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         }
     }
 
-    private var key: String { "record_" + rawValue }
+    private var key: String { (self == .memory ? "record_" : "record7_") + rawValue }
 
     var record: Int? { UserDefaults.standard.object(forKey: key) as? Int }
 
@@ -85,6 +84,7 @@ struct GamesView: View {
     @State private var game: GameKind?
     @State private var gain: Gain?
     @State private var round = 0
+    @AppStorage("soundOn") private var soundOn = true
 
     init(look: PetLook, game: GameKind? = nil, close: @escaping () -> Void) {
         self.look = look
@@ -105,7 +105,12 @@ struct GamesView: View {
                 Spacer()
                 Text(game?.title ?? "Mini-jeux").font(.system(.title2, design: .rounded).bold())
                 Spacer()
-                Color.clear.frame(width: 44, height: 44)
+                Button { soundOn.toggle() } label: {
+                    Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.6), in: Circle())
+                }
+                .accessibilityLabel(soundOn ? "Couper le son" : "Remettre le son")
             }
             .padding(.horizontal, 20)
 
@@ -131,6 +136,7 @@ struct GamesView: View {
             LinearGradient(colors: [Color(red: 0.99, green: 0.93, blue: 0.80), Color(red: 1.0, green: 0.78, blue: 0.70)],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
         )
+        .overlay { if gain?.isRecord == true { Confetti() } }
         .environment(\.colorScheme, .light)
     }
 
@@ -211,6 +217,7 @@ struct GamesView: View {
         let isRecord = food > 0 && game.keep(score)
         let win = PetStore.won(food, isRecord: isRecord)
         gain = Gain(score: score, food: food, coins: win.coins, mission: win.mission, isRecord: isRecord)
+        if food > 0 { Effects.win() }
         Task { await PetStore.push(PetStore.state()) }
     }
 }
@@ -219,87 +226,199 @@ struct GamesView: View {
 
 @MainActor
 final class ArcadeModel: ObservableObject {
+    enum Role { case food, bad, magnet, slow, gold, heart }
+
     struct Item: Identifiable {
         let id: Int
         var x: CGFloat
         var y: CGFloat
         var speed: CGFloat
         var face: String
-        var bad: Bool
+        var role: Role
     }
 
-    static let length: TimeInterval = 30
+    /// Un petit texte qui monte là où on vient de marquer.
+    struct Pop: Identifiable {
+        let id: Int
+        var x: CGFloat
+        var y: CGFloat
+        var text: String
+        var age = 0.0
+    }
+
     static let petSize: CGFloat = 96
+    static let maxLives = 3
 
     @Published var items: [Item] = []
+    @Published var pops: [Pop] = []
     @Published var petX: CGFloat = 0.5
     @Published var score = 0
-    @Published var left = ArcadeModel.length
+    @Published var lives = ArcadeModel.maxLives
+    @Published var combo = 0
     @Published var mood = PetMood.happy
     @Published var running = false
+    @Published private(set) var started = false
+    @Published private(set) var magnet = 0.0
+    @Published private(set) var slow = 0.0
+    @Published private(set) var gold = 0.0
 
     private let kind: GameKind
     private var last: Date?
-    private var nextItem: TimeInterval = 0
-    private var moodEnds: TimeInterval = 0
+    private var elapsed = 0.0
+    private var nextItem = 0.0
+    private var moodLeft = 0.0
     private var count = 0
 
     init(kind: GameKind) { self.kind = kind }
+
+    var multiplier: Int { combo >= 25 ? 5 : combo >= 12 ? 3 : combo >= 5 ? 2 : 1 }
+
+    var power: String? {
+        if gold > 0 { return "⭐ Pluie d'or" }
+        if magnet > 0 { return "🧲 Aimant" }
+        if slow > 0 { return "🐌 Ralenti" }
+        return nil
+    }
+
+    /// De 0 à 1 en 75 secondes : tout s'accélère.
+    private var level: Double { min(1, elapsed / 75) }
+
+    func start() {
+        started = true
+        running = true
+    }
 
     func step(_ now: Date, in size: CGSize) {
         defer { last = now }
         guard running, size.height > 0, let last else { return }
         // Le pas est limité : si l'appli passe en arrière-plan, la partie attend.
         let dt = min(0.05, now.timeIntervalSince(last))
-        left -= dt
-        if left <= 0 {
-            left = 0
-            running = false
-            return
-        }
-        if mood != .happy, left < moodEnds { mood = .happy }
+        elapsed += dt
+        magnet = max(0, magnet - dt)
+        slow = max(0, slow - dt)
+        gold = max(0, gold - dt)
+        moodLeft -= dt
+        if moodLeft <= 0, mood != .happy { mood = .happy }
+        for i in pops.indices { pops[i].age += dt }
+        pops.removeAll { $0.age > 0.7 }
 
         nextItem -= dt
         if nextItem <= 0 {
             spawn(size)
-            let progress = 1 - left / Self.length
-            nextItem = 0.75 - 0.4 * progress
+            let calm = kind == .pluie ? 0.72 - 0.44 * level : 0.95 - 0.55 * level
+            nextItem = gold > 0 ? 0.22 : calm
         }
 
-        let direction: CGFloat = kind == .pluie ? 1 : -1
-        for i in items.indices { items[i].y += direction * items[i].speed * CGFloat(dt) }
+        let way: CGFloat = kind == .pluie ? 1 : -1
+        let pace: CGFloat = slow > 0 ? 0.45 : 1
+        for i in items.indices {
+            items[i].y += way * items[i].speed * pace * CGFloat(dt)
+            if magnet > 0, items[i].role != .bad, items[i].y > size.height * 0.25 {
+                items[i].x += (petX - items[i].x) * min(1, 6 * CGFloat(dt))
+            }
+        }
 
         if kind == .pluie {
             let petY = size.height - Self.petSize * 0.6
-            let caught = items.filter { abs($0.y - petY) < 40 && abs($0.x - petX) * size.width < 52 }
-            for item in caught { take(item) }
+            for item in items where abs(item.y - petY) < 40 && abs(item.x - petX) * size.width < 52 { take(item) }
+            let missed = items.filter { $0.y > size.height + 40 }
+            if missed.contains(where: { $0.role == .food }) { combo = 0 }
             items.removeAll { $0.y > size.height + 40 }
         } else {
-            items.removeAll { $0.y < -50 }
+            let missed = items.filter { $0.y < -40 }
+            items.removeAll { $0.y < -40 }
+            // Pendant la pluie d'or, on ne peut rien perdre.
+            if gold <= 0 { for item in missed where item.role == .food { hurt(x: item.x, y: 30) } }
         }
     }
 
     func take(_ item: Item) {
-        guard running, items.contains(where: { $0.id == item.id }) else { return }
-        items.removeAll { $0.id == item.id }
-        score = max(0, score + (item.bad ? -2 : 1))
-        mood = item.bad ? .hungry : .eating
-        moodEnds = left - 0.4
-        UIImpactFeedbackGenerator(style: item.bad ? .heavy : .light).impactOccurred()
+        guard running, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items.remove(at: index)
+        switch item.role {
+        case .food:
+            combo += 1
+            let points = multiplier * (gold > 0 ? 2 : 1)
+            score += points
+            pop(item, "+\(points)")
+            react(.eating)
+            Effects.good(combo: combo)
+        case .bad:
+            hurt(x: item.x, y: item.y)
+        case .magnet:
+            magnet = 6
+            reward(item, "Aimant !")
+        case .slow:
+            slow = 5
+            reward(item, "Ralenti !")
+        case .gold:
+            gold = 5
+            items.removeAll { $0.role == .bad }
+            reward(item, "Pluie d'or !")
+        case .heart:
+            lives = min(Self.maxLives, lives + 1)
+            reward(item, "+1 vie")
+        }
+    }
+
+    private func reward(_ item: Item, _ text: String) {
+        pop(item, text)
+        react(.playing)
+        Effects.bonus()
+    }
+
+    private func hurt(x: CGFloat, y: CGFloat) {
+        guard running else { return }
+        combo = 0
+        lives -= 1
+        count += 1
+        pops.append(Pop(id: count, x: x, y: y, text: "💔"))
+        react(.hungry)
+        Effects.bad()
+        if lives <= 0 { running = false }
+    }
+
+    private func react(_ new: PetMood) {
+        mood = new
+        moodLeft = 0.4
+    }
+
+    private func pop(_ item: Item, _ text: String) {
+        count += 1
+        pops.append(Pop(id: count, x: item.x, y: item.y - 30, text: text))
     }
 
     private func spawn(_ size: CGSize) {
         count += 1
-        let bad = Double.random(in: 0..<1) < 0.22
-        let faster = CGFloat(1 - left / Self.length) * 0.25
-        items.append(Item(
-            id: count,
-            x: .random(in: 0.1...0.9),
-            y: kind == .pluie ? -30 : size.height + 40,
-            speed: size.height * (.random(in: 0.28...0.42) + faster),
-            face: bad ? (kind == .pluie ? "🪨" : "💣") : snacks.randomElement() ?? "🦐",
-            bad: bad
-        ))
+        let dice = Double.random(in: 0..<1)
+        let danger = gold > 0 ? 0 : kind == .pluie ? 0.18 + 0.27 * level : 0.12 + 0.18 * level
+        let role: Role
+        if elapsed > 6, gold <= 0, dice > 0.94 {
+            role = bonuses.randomElement() ?? .slow
+        } else {
+            role = dice < danger ? .bad : .food
+        }
+        let speed: CGFloat = kind == .pluie ? .random(in: 0.28...0.40) + 0.45 * CGFloat(level) : .random(in: 0.17...0.24) + 0.26 * CGFloat(level)
+        items.append(Item(id: count, x: .random(in: 0.1...0.9), y: kind == .pluie ? -30 : size.height + 40,
+                          speed: size.height * speed, face: face(role), role: role))
+    }
+
+    private var bonuses: [Role] {
+        var all: [Role] = [.slow, .gold]
+        if kind == .pluie { all.append(.magnet) }
+        if lives < Self.maxLives { all.append(.heart) }
+        return all
+    }
+
+    private func face(_ role: Role) -> String {
+        switch role {
+        case .food: return snacks.randomElement() ?? "🦐"
+        case .bad: return kind == .pluie ? "🪨" : "💣"
+        case .magnet: return "🧲"
+        case .slow: return "🐌"
+        case .gold: return "⭐"
+        case .heart: return "❤️"
+        }
     }
 }
 
@@ -321,16 +440,36 @@ struct ArcadeGame: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text(kind.says(model.score))
+                Text("\(model.score)").font(.system(.title, design: .rounded).bold()).monospacedDigit()
                 Spacer()
-                Text("\(Int(model.left.rounded(.up))) s").monospacedDigit()
+                HStack(spacing: 4) {
+                    ForEach(0..<ArcadeModel.maxLives, id: \.self) { Image(systemName: $0 < model.lives ? "heart.fill" : "heart").foregroundStyle(pink) }
+                }
+                .font(.title3)
+                .accessibilityElement()
+                .accessibilityLabel("\(model.lives) vies")
             }
-            .font(.headline)
+            .padding(.horizontal, 24)
+
+            HStack {
+                Text("x\(model.multiplier)")
+                    .font(.system(.title3, design: .rounded).bold())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .background(model.multiplier > 1 ? pink : ink.opacity(0.6), in: Capsule())
+                    .scaleEffect(1 + CGFloat(model.multiplier - 1) * 0.06)
+                    .animation(.spring(duration: 0.25, bounce: 0.6), value: model.multiplier)
+                Text(model.combo > 1 ? "\(model.combo) d'affilée" : "").font(.subheadline.weight(.semibold)).monospacedDigit()
+                Spacer()
+                Text(model.power ?? "").font(.subheadline.bold())
+            }
+            .frame(height: 36)
             .padding(.horizontal, 24)
 
             GeometryReader { space in
                 ZStack {
-                    Color.clear.contentShape(Rectangle())
+                    (model.gold > 0 ? Color.yellow.opacity(0.25) : Color.clear).contentShape(Rectangle())
                     ForEach(model.items) { item in
                         face(item).position(x: item.x * space.size.width, y: item.y)
                     }
@@ -339,7 +478,13 @@ struct ArcadeGame: View {
                             .position(x: model.petX * space.size.width, y: space.size.height - ArcadeModel.petSize * 0.5)
                             .allowsHitTesting(false)
                     }
-                    if !model.running && model.left == ArcadeModel.length { intro }
+                    ForEach(model.pops) { pop in
+                        Text(pop.text).font(.system(.title3, design: .rounded).bold())
+                            .opacity(1 - pop.age / 0.7)
+                            .position(x: min(0.82, max(0.18, pop.x)) * space.size.width, y: pop.y - CGFloat(pop.age) * 60)
+                            .allowsHitTesting(false)
+                    }
+                    if !model.started { intro }
                 }
                 .clipped()
                 .gesture(
@@ -354,7 +499,7 @@ struct ArcadeGame: View {
         }
         .onChange(of: model.running) { _, running in if !running { finish(model.score) } }
         #if DEBUG
-        .onAppear { if UserDefaults.standard.bool(forKey: "autostart") { model.running = true } }
+        .onAppear { if UserDefaults.standard.bool(forKey: "autostart") { model.start() } }
         #endif
     }
 
@@ -365,7 +510,7 @@ struct ArcadeGame: View {
         } else {
             Text(item.face)
                 .font(.system(size: 34))
-                .frame(width: 70, height: 70)
+                .frame(width: 74, height: 74)
                 .background(Circle().fill(.white.opacity(0.5)))
                 .overlay(Circle().stroke(.white, lineWidth: 2))
                 .contentShape(Circle())
@@ -373,7 +518,7 @@ struct ArcadeGame: View {
         }
     }
 
-    private var intro: some View { Intro(text: kind.rule) { model.running = true } }
+    private var intro: some View { Intro(text: kind.rule) { model.start() } }
 }
 
 struct Intro: View {
@@ -444,6 +589,7 @@ struct MemoryGame: View {
         moves += 1
         waiting = true
         let match = open[0].face == open[1].face
+        if match { Effects.good(combo: cards.filter(\.found).count) }
         Task {
             try? await Task.sleep(nanoseconds: match ? 350_000_000 : 800_000_000)
             withAnimation(.easeOut(duration: 0.15)) {
